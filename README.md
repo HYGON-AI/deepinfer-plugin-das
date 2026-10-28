@@ -11,7 +11,9 @@ DeepInfer 在 HCU 上的 DeepSeek-V4.1 channel-FP8 模型插件。仓库包含�
 | 第一次阅读、查文档 | [文档目录](docs/README.md)、[阅读指南](docs/reading-guide.md) |
 | 准备依赖并接入启动器 | [安装与启用](docs/installation.md) |
 | 选择模型策略、查默认值 | [配置说明](docs/configuration.md) |
-| 理解代码、增加能力 | [架构](docs/architecture.md)、[开发规范](docs/contributing.md) |
+| 理解代码、增加能力 | [架构](docs/architecture.md)、[能力开发](docs/plugins.md) |
+| 查代码和目录约定 | [代码约定](docs/code-style.md)、[目录规范](docs/directories.md) |
+| 升级与验证 | [升级指南](docs/upgrading.md)、[验证规范](docs/validation.md) |
 | 判断 adapter/plugin 归属 | [职责与组合契约](docs/governance.md) |
 | 排障、升级或回退 | [排障与回退](docs/troubleshooting.md)、[开发规范](docs/contributing.md) |
 | 修改后提交 | [CI 与检查范围](docs/ci.md)、[AGENTS.md](AGENTS.md) |

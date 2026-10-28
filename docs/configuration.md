@@ -48,6 +48,12 @@ policy = ChannelFP8Config.sglang_aligned(enable_dspark=False).to_dict()
 
 当前原生缓存 + bounded replay 路径需设置 `DEEPINFER_USE_NEXTN_DECODE=0`、`enable_dspark=False`（关闭 DSpark 推测解码），并关闭 EPLB expert rearrangement。
 
+## 新增配置与状态生命周期
+
+新增参数注明所有者、类型、默认、取值范围、显式覆盖顺序、生效阶段、依赖和关闭行为。插件解析后的进程策略与资源、stream、buffer、每次请求/forward 的状态分开，不能用模块全局变量跨请求复用临时状态。
+
+显式用户值不能被另一仓悄悄覆盖；冲突定位按原始值、解析值、最终值和实际路径检查。真实硬件、编译器与 vendor 能力独立核对，不能仅凭框架暴露的 CUDA 标识推断 HIP 环境能力。具体实现与范围见[开发指南](plugins.md)。
+
 ## 本地路径
 
 使用 `PLUGIN`、`ADAPTER`、`OFFICIAL`、`MODEL`、`ARTIFACTS` 作为文档中的 shell 变量，填写运行环境内的真实位置。这些不是插件自动识别的新环境接口。个人路径可保存在 ignored `.env`，仅显式加载自己维护的可信文件。不得将模型、凭据或用户原始请求提交到仓库。

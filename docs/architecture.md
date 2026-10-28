@@ -1,6 +1,6 @@
 # 运行时架构与模块职责
 
-本文解释当前 channel-FP8 插件如何装配到固定 DeepInfer/HCU adapter 上。
+本文解释当前 channel-FP8 插件如何装配到固定 DeepInfer/HCU adapter 上。文件放置和后续分层见[目录规范](directories.md)，接入步骤见[开发指南](plugins.md)。
 
 ## 当前目录
 
@@ -41,4 +41,4 @@ flowchart TD
 
 框架入口、metadata 与类识别留在 DeepInfer bridge 或模型集成层；可复用的张量算子由共用 adapter 的路由提供。模型独有布局、直接加载和 replay 策略可继续由插件组合。
 
-当前仍有 `kernels/native_indexer.py`、`kernels/router_bridge.py` 等混合框架识别/绑定逻辑，尚未完成分离。plugin 的替换也尚未全部进入 adapter 的统一 registry。这里说明真实现状，不把目录命名视为已实现隔离。
+当前仍有 `kernels/native_indexer.py`、`kernels/router_bridge.py` 等混合框架识别/绑定逻辑，尚未完成分离。plugin 的替换也尚未全部进入 adapter 的统一 registry。具体分层目标见[目录规范](directories.md)。

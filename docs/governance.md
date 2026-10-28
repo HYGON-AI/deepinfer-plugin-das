@@ -30,9 +30,10 @@ SGLang 已有某能力不等于 DeepInfer 已有，不能仅据此把实现全�
 | 状态 | 含义 |
 |---|---|
 | pending | 尚待实现或验证 |
-| implemented | 已有代码和可达入口，未必完成模型验收 |
+| implemented | 实现、入口及适用契约已核验，未必完成模型验收 |
 | verified | 指定版本、配置和负载的验证完成 |
 | blocked | 缺少具体依赖/接口/资源，记录解除条件 |
+| excluded | 有来源依据和接受条件，明确不迁入的能力 |
 | not-applicable | 此能力明确不支持该组合，给出理由 |
 
-采用 official + adapter + plugin 的固定组合验证。纯 official 或 official + plugin 只在声明支持时要求执行；当前插件依赖 adapter，不能声称独立运行。历史数值与性能结果不晋级未测特性。文档更新不关闭代码整改事项。
+采用 official + adapter + plugin 的固定组合验证。纯 official 或 official + plugin 只在声明支持时要求执行；当前插件依赖 adapter，不能声称独立运行。历史数值与性能结果不晋级未测特性。验证矩阵与状态用法见[验证规范](validation.md)。
