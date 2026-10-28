@@ -4,7 +4,7 @@
 
 ## 2026-10-27 v47 历史验证
 
-模型为 DeepSeek-V4.1-Flash-Channel-FP8，DeepInfer 774ce24，plugin 快照 `plugin-model-v47-attempt53`，SGLang 对照 bdb08e8。镜像、vendor 与硬件约束见 [安装文档](installation.md)。
+模型为 DeepSeek-V4.1-Flash-Channel-FP8，DeepInfer 774ce24，plugin 快照 `plugin-model-v47-attempt53`，SGLang 对照 bdb08e8。镜像、vendor 与硬件约束见 [安装文档](../installation.md)。
 
 | 项目 | CP8EP8 / attempt53 | DP8EP8 / attempt54 |
 |---|---:|---:|
@@ -33,7 +33,7 @@ DP8EP8、低延迟 masked、Graph batch6/global48、65536输入→512输出、NE
 
 历史证据在配套 adapter 的 `docs/evidence/2026-10-27-performance-alignment/`：`decode-v47.md`、`decode-v44/combined-v47-accuracy-acceptance.json`、`decode-v44/decode-v47-results.json`。这些是外部档案的相对位置，不是本仓已分发资源。
 
-本仓 [source-manifest.json](source-manifest.json) 记录2026-10-28文档整理前的运行时文件指纹，用于证明本次未修改运行时；它不是新模型验证。源码未来修改时保留该历史语义。
+本仓 [运行时指纹快照](2026-10-28-source-manifest.json) 记录2026-10-28文档整理前的运行时文件指纹，用于证明本次未修改运行时；它不是新模型验证。源码未来修改时保留该历史语义。
 
 | 项目 | 状态 |
 |---|---|

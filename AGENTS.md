@@ -5,6 +5,7 @@
 - 本仓包含运行时实现，包名为 `hcu_quant_plugin`。不修改 DeepInfer upstream、共享 adapter 或其他任务的冻结快照来迎合本仓检查。
 - adapter 与 plugin 可以组合运行。新增行为先说明归属、目标函数、加载顺序、版本依赖和有效回退，不把最后一次赋值视为合法组合。
 - 框架识别、别名绑定和生命周期处理属于集成层；张量计算放 kernels，新增公共算子接口保持 framework-free。已有混层待逐步整改，不以文档更新声称已解决。
+- 操作手册、仓库规范与适配过程分开维护；阶段修改和实验结果放 `docs/history/`，影响使用的限制同步配置页。
 - 配置字段集中在 `ChannelFP8Config`；新增入口、限制或默认值同步 `docs/configuration.md`。外部路径用显式变量，个人配置、日志、模型、trace、二进制产物不进 Git。
 - 源码哈希 pin 仍是当前启动契约，修改它需要说明兼容依据；不得仅为了绕过错误自动接受未知源码。
 - 每次修改按 `.github/workflows/lint.yml` 执行 `python3 ci/l0_gate.py`，随后 `git diff --check`。有暂存内容时同时检查 `git diff --cached --check`。改 Python 要过语法检查；L0 已包含 AST 检查。

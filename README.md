@@ -15,6 +15,7 @@ DeepInfer 在 HCU 上的 DeepSeek-V4.1 channel-FP8 模型插件。仓库包含�
 | 判断 adapter/plugin 归属 | [职责与组合契约](docs/governance.md) |
 | 排障、升级或回退 | [排障与回退](docs/troubleshooting.md)、[开发规范](docs/contributing.md) |
 | 修改后提交 | [CI 与检查范围](docs/ci.md)、[AGENTS.md](AGENTS.md) |
+| 查看适配过程与实验记录 | [历史目录](docs/history/README.md) |
 | 查继承源码和许可 | [来源记录](docs/sources.md)、[第三方声明](THIRD_PARTY_NOTICES.md) |
 
 ## 文档参考
