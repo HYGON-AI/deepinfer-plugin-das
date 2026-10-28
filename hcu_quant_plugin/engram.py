@@ -1,6 +1,7 @@
 """Bind the single-model owned-row lookup through the existing Engram surface."""
 import hashlib
 import inspect
+from .integrations.bindings import bind
 
 _REPORT = None
 
@@ -17,7 +18,7 @@ def install():
     digest = hashlib.sha256(inspect.getsource(cls.fetch).strip().encode()).hexdigest()
     if digest != 'bd956d60ad42aefbb5c18dac4b36a27d8de68e7862613c0a46baa5e0c88f158f':
         raise RuntimeError('Engram optimization requires the pinned RCCL adapter fetch')
-    cls.fetch = fetch
+    bind(cls, 'fetch', fetch)
     original_forward = DeepseekModel.forward
 
     def forward(model, kv_caches, input_metadata, hidden_states=None, dflash=None):
@@ -36,7 +37,7 @@ def install():
         finally:
             buffer.hcu_fetch_capacity = previous
 
-    DeepseekModel.forward = forward
+    bind(DeepseekModel, 'forward', forward)
     _REPORT = {'original_fetch_sha256': digest,
                'binding': cls.__module__ + '.' + cls.__name__ + '.fetch',
                'provider': 'hcu_quant_plugin.kernels.engram_fetch.fetch',

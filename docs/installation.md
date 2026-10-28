@@ -16,6 +16,10 @@
 
 版本号不代替模块路径和真实符号检查。仓库不包含 adapter、模型、Torch 或 vendor 二进制。外部源码、wheel 与缓存可放任意合法目录，不要求同级。
 
+## 当前共用 adapter 依赖
+
+当前分支需要包含 DeepInfer bridge、`hcu_adapter.kernels` 与 `hcu_adapter.ops.registry.replace` 的 adapter-das 配套版本。上表是历史实验基线；新目录组合尚待节点回归。旧独立 adapter 的顶层 `kernels`/`_adapters` 导入不再支持，不可混搭。
+
 ## 运行环境准备
 
 在实际执行模型的 shell 设置 `PLUGIN`、`ADAPTER`、`OFFICIAL`、`ARTIFACTS` 为真实绝对路径；vendor 路径按冻结部署准备，优先级须避免镜像同名包混入。
@@ -25,6 +29,7 @@
 : "${ADAPTER:?设置配套 adapter 根目录}"
 : "${OFFICIAL:?设置固定 DeepInfer 根目录}"
 : "${ARTIFACTS:?设置可写报告目录}"
+export HCU_ADAPTER_HOST=deepinfer
 export PYTHONPATH="$PLUGIN:$ADAPTER:$OFFICIAL${PYTHONPATH:+:$PYTHONPATH}"
 mkdir -p "$ARTIFACTS"
 export HCU_QUANT_REPORT="$ARTIFACTS/quant-{pid}.json"
@@ -43,8 +48,8 @@ from hcu_quant_plugin.bootstrap import register_worker_hook
 register_worker_hook()
 
 # 每个 worker 设置好 CUDA/HIP 可见性后，在导入 engine 之前执行。
-from _adapters import bootstrap
-bootstrap.install(physical_device_count=8, allow_cuda_graph=True,
+from hcu_adapter.bridges.deepinfer import install_runtime
+install_runtime(physical_device_count=8, allow_cuda_graph=True,
                   tilelang_backend='triton', grouped_gemm_backend='triton')
 from deepinfer.entrypoints.llm import LLM
 ```
@@ -55,4 +60,4 @@ CP spawn 子进程需要在入口顶层重新注册 plugin hook；adapter 的继
 
 核对同一进程的 interpreter、`deepinfer.__file__`、`hcu_quant_plugin.__file__`、adapter/vendor 路径。加载日志应有 `HCU_QUANT_INSTALLED`，报告应记录完成的 checkpoint_loading、实际 bound 模块及 backend。仅有环境变量或安装日志不足以说明 Graph replay 和精度通过。
 
-报告所在目录须可写。当前统一 adapter dump 不含全部 plugin 替换，要同时核对 plugin 报告和实际函数来源。源码 pin 不匹配时先定位版本差异。停用与回退见 [排障](troubleshooting.md)。
+报告所在目录须可写。adapter 启动快照早于 plugin 安装；plugin 报告的 `adapter_overrides` 记录报告生成时的覆盖，或在安装后读取 `hcu_adapter.ops.registry.dump()`。模型实例内状态仍以 plugin 报告为准。源码 pin 不匹配时先定位版本差异。停用与回退见 [排障](troubleshooting.md)。

@@ -13,6 +13,7 @@ hcu-deepinfer-plugin/
 │   ├── config.py                插件策略与合法组合
 │   ├── integration.py           安装聚合与模型准备
 │   ├── *.py                     现有模型/功能模块
+│   ├── integrations/           框架 metadata、安装接线与统一覆盖登记
 │   └── kernels/                 张量实现、vendor 封装及原生资源
 ├── probe_channel_runtime.py     现有手动探针
 ├── docs/                        操作手册、架构与仓库规范
@@ -35,9 +36,9 @@ hcu-deepinfer-plugin/
 | 框架/adapter 接缝 | 负责类、metadata、别名和生命周期转换 |
 | 公共 kernels | 接收张量和明确参数，不负责识别框架模型类或替换框架函数 |
 
-参考仓库提出的 `features/<feature>/hooks.py + implementation.py`、`models/<family>/`、`integrations/` 是运行时目录提案，不是要求机械复制的现成 API。本仓后续拆分可采用这些边界；当前未创建这些运行时目录，也未移动现有模块。
+`integrations/` 已承接 Indexer、top-k、路由、decode movement 的框架安装与 metadata 转换；`kernels/` 不再导入 DeepInfer 或安装框架绑定。顶层模型功能模块继续保留当前路径，模块/类换绑通过 `integrations.bindings` 进入共用 adapter registry。模型实例状态仍由模型 prepare 和报告管理。
 
-已知当前 `kernels/native_indexer.py`、`kernels/router_bridge.py` 等包含框架识别或安装逻辑，`integration.py` 集中多个职责。它们尚未完成上述分层。整改需同步旧导入、入口可达性、绑定顺序和调用方，不能仅移动文件后声明完成。
+开发归属、配置、登记和快关以 adapter-das 为主；hcu-sglang-plugin 的文档方法作补充，不要求照搬其目录提案。
 
 ## 文件与产物
 

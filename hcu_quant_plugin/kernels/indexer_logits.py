@@ -13,11 +13,11 @@ def usage():
     return dict(_COUNTS)
 
 
-def fp32_provider(provider):
+def fp32_provider(provider, *, sparse_decode=None):
     if provider.__name__ == 'fp8_fp4_mqa_logits':
         return _dense_fp32_provider(provider)
     if provider.__name__ in ('fp8_fp4_paged_mqa_logits', 'fp8_fp4_paged_sparse_mqa_logits'):
-        return _paged_fp32_provider(provider)
+        return _paged_fp32_provider(provider, sparse_decode)
     if provider.__name__ == 'fp8_fp4_sparse_mqa_logits':
         return _sparse_fp32_provider(provider)
 
@@ -137,11 +137,11 @@ def candidate_block_max_fp32(logits, valid_lens, block_size):
     return storage, count
 
 
-def _paged_fp32_provider(provider):
+def _paged_fp32_provider(provider, sparse_decode):
     @functools.wraps(provider)
     def forward(q, cache, weights, *args, **kwargs):
         from .native_pages import indexer_view
-        from kernels.packed_indexer import paged_dense
+        from hcu_adapter.kernels.packed_indexer import paged_dense
 
         if provider.__name__ == 'fp8_fp4_paged_mqa_logits':
             lens, table, schedule, width = args
@@ -149,9 +149,9 @@ def _paged_fp32_provider(provider):
             result = paged_dense(q, native, weights, lens, mapped, width, output_dtype=torch.float32)
         else:
             metadata, capacity, block = args
-            from .native_indexer import paged_sparse_decode
-
-            result = paged_sparse_decode(q, cache, weights, metadata, capacity, block)
+            if sparse_decode is None:
+                raise RuntimeError("Sparse Indexer metadata bridge is required")
+            result = sparse_decode(q, cache, weights, metadata, capacity, block)
         name = provider.__name__ + '.direct_page64'
         _COUNTS[name] = _COUNTS.get(name, 0) + 1
         return result

@@ -9,7 +9,7 @@ import torch
 import triton
 import triton.language as tl
 
-from kernels.grouped_gemm import _e4m3, _ue8m0
+from hcu_adapter.kernels.grouped_gemm import _e4m3, _ue8m0
 
 _COUNTS = {'calls': 0, 'block32_requant_calls': 0, 'raw_quant_calls': 0,
            'accumulator_calls': 0, 'bf16_output_calls': 0, 'shapes': {}}

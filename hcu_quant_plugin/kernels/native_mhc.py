@@ -97,7 +97,7 @@ def mega_mhc(x, residual, shifted_prev_mix, post_mix, comb_res_mix, fn, mix_scal
     if y_bf16 is not None and y_bf16 is not y:
         y_bf16.copy_(y)
     if y_fp8 is not None:
-        from kernels.lightop_ops import per_token_cast
+        from hcu_adapter.kernels.lightop_ops import per_token_cast
 
         q, sf = per_token_cast(y, "e4m3", 32, round_sf=True, use_packed_ue8m0=True)
         y_fp8.copy_(q)

@@ -9,11 +9,14 @@ import sys
 import time
 
 from .config import ChannelFP8Config
+from .integrations.bindings import bind
 
 _INSTALLED = None
 
 
 def _write_report(report):
+    from hcu_adapter.ops.registry import overrides
+    report["adapter_overrides"] = overrides()
     template = os.environ.get('HCU_QUANT_REPORT')
     if not template:
         raise RuntimeError('Explicit HCU_QUANT_REPORT is required for experimental quantization')
@@ -71,10 +74,10 @@ def _bind_model(model, config):
         report['bounded_replay'] = prepare_bounded_replay(model)
         report['kv_cache_policy'] = kv_report()
         report['engram_movement_policy'] = install_engram()
-        from .kernels.decode_movement import install as install_decode_movement
+        from .integrations.decode_movement import install as install_decode_movement
 
         report['decode_movement'] = install_decode_movement()
-        from .kernels.sglang_indexer_quant import install as install_indexer_quant
+        from .integrations.sglang_indexer_quant import install as install_indexer_quant
         from .greedy_sampling import install as install_greedy_sampling
 
         report['indexer_quantization'] = install_indexer_quant()
@@ -114,7 +117,7 @@ def _bind_model(model, config):
             report['shared_input_policy'] = prepare_shared_inputs(model)
         if config.prefill_backend == 'sglang':
             from .normal_prefill import prepare as prepare_normal_prefill
-            from .kernels.router_bridge import prepare as prepare_router
+            from .integrations.router_bridge import prepare as prepare_router
 
             report['prefill_policy'] = prepare_normal_prefill(model)
             report['router_bridge'] = prepare_router(model)
@@ -301,7 +304,7 @@ def _refresh_expert_references(layer, global_index):
     return record
 
 
-def install(config=None):
+def _install(config=None):
     """Install once after adapter bootstrap, before constructing the LLM."""
     global _INSTALLED
     config = ChannelFP8Config() if config is None else config
@@ -414,17 +417,17 @@ def install(config=None):
     # WorkerBase may import get_model by value. Update only exact holders.
     for name, module in list(sys.modules.items()):
         if name.startswith('deepinfer.') and getattr(module, 'get_model', None) is original_get_model:
-            module.get_model = get_model
-    model_loader.get_model = get_model
-    ReplicatedLinear.apply_weight_fp8 = linear
-    mlp._grouped_gemm = grouped
-    deep_gemm.fp8_einsum = einsum
+            bind(module, 'get_model', get_model)
+    bind(model_loader, 'get_model', get_model)
+    bind(ReplicatedLinear, 'apply_weight_fp8', linear)
+    bind(mlp, '_grouped_gemm', grouped)
+    bind(deep_gemm, 'fp8_einsum', einsum)
     if config.shared_input_policy == 'sglang_bf16':
         from .shared_experts import forward as shared_forward
 
-        mlp.DeepseekMoE.shared_forward = shared_forward
+        bind(mlp.DeepseekMoE, 'shared_forward', shared_forward)
     if config.decode_backend == 'masked_ll' or config.shared_input_policy == 'sglang_bf16':
-        mlp.DeepseekMoE.forward = moe_forward
+        bind(mlp.DeepseekMoE, 'forward', moe_forward)
     if config.decode_backend == 'masked_ll':
         from deepinfer.model_executor.parallel_utils.userbuffer import userbuffer
 
@@ -437,7 +440,7 @@ def install(config=None):
             masked_decode.destroy()
             return original_close(manager)
 
-        manager_type.close = close_buffers
+        bind(manager_type, 'close', close_buffers)
     if config.attention_backend == 'sglang_bf16':
         from .attention import install as install_attention
 
@@ -452,13 +455,13 @@ def install(config=None):
         from .kernels.native_mhc import provider
 
         original_mhc = deep_gemm.mega_mhc
-        if original_mhc.__module__ != 'kernels.lightop_ops':
+        if original_mhc.__module__ != 'hcu_adapter.kernels.lightop_ops':
             raise RuntimeError('SGLang mHC stats requires the qualified LightOp provider')
         replacement = provider(original_mhc, sglang_boundary=config.mhc_backend == 'sglang')
         for module_name, module in list(sys.modules.items()):
             if module_name.startswith('deepinfer.') and getattr(module, 'mega_mhc', None) is original_mhc:
-                module.mega_mhc = replacement
-        deep_gemm.mega_mhc = replacement
+                bind(module, 'mega_mhc', replacement)
+        bind(deep_gemm, 'mega_mhc', replacement)
         if config.mhc_backend == 'sglang':
             from .mhc import install as install_full_mhc
 
@@ -466,9 +469,9 @@ def install(config=None):
     if config.indexer_logits_dtype == 'fp32':
         import inspect
         from .kernels.indexer_logits import candidate_block_max_fp32, fp32_provider
-        from .kernels.index_bridge import install as install_index_bridge
-        from .kernels.router_bridge import install as install_router_bridge
-        from .kernels.topk_bridge import install as install_topk_bridge
+        from .integrations.index_bridge import install as install_index_bridge
+        from .integrations.router_bridge import install as install_router_bridge
+        from .integrations.topk_bridge import install as install_topk_bridge
         from deepinfer.model_executor.models.v4_modules import index_attn
 
         if hashlib.sha256(Path(index_attn.__file__).read_bytes()).hexdigest() != 'e269196c3c8d2db7041f7f1073597b8023dc4ecd58b40303ebf392171c02d462':
@@ -482,18 +485,20 @@ def install(config=None):
                  'fp8_fp4_paged_mqa_logits', 'fp8_fp4_paged_sparse_mqa_logits')
         providers = {name: getattr(deep_gemm, name) for name in names}
         for name, provider in providers.items():
-            if (provider.__module__ != 'kernels.lightop_mqa'
+            if (provider.__module__ != 'hcu_adapter.kernels.lightop_mqa'
                     or 'output_dtype' not in inspect.signature(provider).parameters):
                 raise RuntimeError(f'Indexer FP32 requires the qualified LightOp adapter: {name}')
         for name, provider in providers.items():
-            replacement = fp32_provider(provider)
+            from .integrations.native_indexer import paged_sparse_decode
+
+            replacement = fp32_provider(provider, sparse_decode=paged_sparse_decode)
             for module_name, module in list(sys.modules.items()):
                 if module_name.startswith('deepinfer.') and getattr(module, name, None) is provider:
-                    setattr(module, name, replacement)
-            setattr(deep_gemm, name, replacement)
+                    bind(module, name, replacement)
+            bind(deep_gemm, name, replacement)
         for module_name, module in list(sys.modules.items()):
             if module_name.startswith('deepinfer.') and getattr(module, 'candidate_block_max', None) is original_candidate:
-                module.candidate_block_max = candidate_block_max_fp32
+                bind(module, 'candidate_block_max', candidate_block_max_fp32)
     _INSTALLED = config
     if config.linear_backend == 'deepgemm' or config.moe_backend == 'deepgemm':
         import atexit
@@ -507,9 +512,9 @@ def install(config=None):
                      'backend_file': deepgemm.__file__, 'counts': usage(),
                      'grouped_counts': grouped_usage(),
                      'counting_scope': 'Python dispatches including loading/warmup; graph replay does not increment Python counters'}
-            optimized = sys.modules.get('kernels.lightop_ops')
+            optimized = sys.modules.get('hcu_adapter.kernels.lightop_ops')
             value['lightop_counts'] = {} if optimized is None else optimized.usage()
-            attention = sys.modules.get('kernels.native_flashmla')
+            attention = sys.modules.get('hcu_adapter.kernels.native_flashmla')
             value['flashmla_counts'] = {} if attention is None else attention.usage()
             decode = sys.modules.get('hcu_quant_plugin.kernels.masked_decode')
             value['masked_decode_counts'] = {} if decode is None else decode.usage()
@@ -529,3 +534,17 @@ def install(config=None):
 
         atexit.register(save_native_usage)
     print('HCU_QUANT_INSTALLED', json.dumps(config.to_dict(), sort_keys=True), flush=True)
+
+
+_INSTALL_ERROR = None
+
+
+def install(config=None):
+    global _INSTALL_ERROR
+    if _INSTALL_ERROR is not None:
+        raise RuntimeError("Plugin installation failed; start a fresh worker") from _INSTALL_ERROR
+    try:
+        return _install(config)
+    except Exception as error:
+        _INSTALL_ERROR = error
+        raise

@@ -1,7 +1,8 @@
-"""Pinned non-mega mHC call-site bindings; numerical work stays in kernels."""
+"""Pinned non-mega mHC call-site bindings; numerical work stays in hcu_adapter.kernels."""
 import hashlib
 from pathlib import Path
 import sys
+from .integrations.bindings import bind
 
 _RUNTIME = None
 
@@ -57,10 +58,10 @@ def install():
     def post(x, lazy):
         return native_mhc.standalone_post(x, lazy.residual, lazy.post_layer_mix, lazy.comb_res_mix)
 
-    hc.HCLayerMixin._hc_pre = pre
-    hc.HCLayerMixin.hc_post = staticmethod(post)
+    bind(hc.HCLayerMixin, '_hc_pre', pre)
+    bind(hc.HCLayerMixin, 'hc_post', staticmethod(post))
     for name, module in list(sys.modules.items()):
         if name.startswith('deepinfer.') and getattr(module, 'mhc_pre_apply_mix', None) is original_mix:
-            module.mhc_pre_apply_mix = native_mhc.apply_mix
+            bind(module, 'mhc_pre_apply_mix', native_mhc.apply_mix)
     return {'pre': 'prepared target/draft statistics, BF16 combine and LightOp RMSNorm',
             'post': 'AITER', 'final_shifted_mix': 'pinned SGLang combine'}

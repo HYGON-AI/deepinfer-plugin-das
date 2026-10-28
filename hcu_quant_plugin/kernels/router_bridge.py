@@ -9,18 +9,6 @@ _WEIGHTS = {}
 _ORIGINAL = None
 
 
-def prepare(model):
-    from deepinfer.model_executor.models.v4_modules.mlp import DeepseekMoE
-
-    names = []
-    for name, layer in model.named_modules():
-        if isinstance(layer, DeepseekMoE) and layer.use_mega_gate:
-            weight = layer.gate.weight
-            _WEIGHTS[(weight.device, weight.data_ptr())] = (
-                weight, version(weight))
-            names.append(name)
-    return {'gate_weights_registered': names,
-            'math': 'SGLang HCU cublas: BF16 GEMM output rounded to BF16, then exposed as FP32 logits; FP32 weights retain FP32 GEMM'}
 
 
 @triton.jit
@@ -97,12 +85,3 @@ def gate(x, weight, *args, **kwargs):
         counts.stride(0) if mapping is not None else 0, mask.stride(0) if mask is not None else 0,
         *out[0].stride(), *out[1].stride(), *(unmapped.stride() if unmapped is not None else (0, 0)), 256)
     return out
-
-
-def install():
-    global _ORIGINAL
-    import deep_gemm
-
-    if _ORIGINAL is None:
-        _ORIGINAL = deep_gemm.bf16_mega_gate
-        deep_gemm.bf16_mega_gate = gate

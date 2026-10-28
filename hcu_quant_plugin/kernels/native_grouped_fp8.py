@@ -9,7 +9,7 @@ import torch
 import triton
 import triton.language as tl
 
-from kernels.grouped_gemm import group_ranges
+from hcu_adapter.kernels.grouped_gemm import group_ranges
 from .native_channel_fp8 import token_quantize
 
 _COUNTS = {'calls': 0, 'shapes': {}}

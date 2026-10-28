@@ -1,4 +1,4 @@
-"""Layer ownership and dispatch; numerical work belongs to plugin kernels."""
+"""Layer ownership and dispatch; numerical work belongs to plugin hcu_adapter.kernels."""
 
 import time
 

@@ -1,6 +1,7 @@
 """Native page layout inside DeepInfer-owned blocks, without a second pool."""
 
 import math
+from .integrations.bindings import bind
 
 _REPORT = None
 
@@ -66,12 +67,12 @@ def install():
         alignment = math.lcm(manager._align_to, 4608, 4352)
         manager.kv_total_in_bytes = (manager._kv_offset + alignment - 1) // alignment * alignment
 
-    CacheConfig.__init__ = cache_config
-    ce.StateBlock.__init__ = state_init
-    ce.KVCacheManager.process = process
-    ce.KVCacheManager.finalize = finalize
-    ce.select_state_slice = lambda tensor, cache, end: copy_state_ring(cache, tensor, end)
-    ce.load_state_to_cache = lambda tensor, cache, end: copy_state_ring(tensor, cache, end)
+    bind(CacheConfig, '__init__', cache_config)
+    bind(ce.StateBlock, '__init__', state_init)
+    bind(ce.KVCacheManager, 'process', process)
+    bind(ce.KVCacheManager, 'finalize', finalize)
+    bind(ce, 'select_state_slice', lambda tensor, cache, end: copy_state_ring(cache, tensor, end))
+    bind(ce, 'load_state_to_cache', lambda tensor, cache, end: copy_state_ring(tensor, cache, end))
     _REPORT = {'main': 'native SWA256/C1-256/C2-128 SOA, payload576 + scale8',
                'indexer': 'native page64 SOA, payload64 + scale4, stride4352',
                'allocation': 'logical block256 for scheduler and workers; native page padding included in capacity',

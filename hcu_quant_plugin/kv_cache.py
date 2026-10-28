@@ -3,6 +3,7 @@ import hashlib
 import importlib
 from pathlib import Path
 import sys
+from .integrations.bindings import bind
 
 _INSTALLED = None
 
@@ -22,15 +23,15 @@ def install():
     from .native_cache import install as install_native_cache
     from .kernels.native_pages import load_index, store_index
 
-    native_policy = install_native_cache()
-    from .kernels.native_indexer import install as install_native_indexer
-
-    install_native_indexer()
     originals = {}
     for module in (cache_engine, attn, compress):
         originals[module.__name__] = hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
     if originals != {'deepinfer.worker.cache_engine': 'ca3d80120fe6bc50971b180278dd575d585e1a6c7a3c2174a8a6fd6213454161', 'deepinfer.model_executor.models.v4_modules.attn': 'cb228c8fd4c76200e2ec266c51872107cfe7b384fdc88458b3d1c0ff101f3116', 'deepinfer.model_executor.models.v4_modules.compress': '11bd28990062349369890f274051873dba98152bd9224d8164495eb1fadc53f2'}:
         raise RuntimeError("Plugin V4 KV requires the pinned upstream allocation/writer sources")
+    native_policy = install_native_cache()
+    from .integrations.native_indexer import install as install_native_indexer
+
+    install_native_indexer()
     # Allocate the same width for SWA and compressed main KV; Indexer allocation
     # goes through a separate helper and must keep its existing format.
     original_bytes = cache_engine._kv_bytes_per_token
@@ -120,9 +121,9 @@ def install():
         for original, replacement in pairs:
             symbol = original.__name__
             if getattr(module, symbol, None) is original:
-                setattr(module, symbol, replacement)
-    cache_engine._kv_bytes_per_token = token_bytes
-    compress.Compressor.forward_store_kv_cache = compressed
+                bind(module, symbol, replacement)
+    bind(cache_engine, '_kv_bytes_per_token', token_bytes)
+    bind(compress.Compressor, 'forward_store_kv_cache', compressed)
     _INSTALLED = {'layout': 'v4', 'internal': 'native_SWA256_C1_256_C2_128_SOA_584', 'native_pages': native_policy,
                   'native_decode': 'direct native pages with integer index mapping',
                   'compressed': 'FP32-stat RMSNorm, RoPE, FP4/E4M3 roundtrip, V4 write',

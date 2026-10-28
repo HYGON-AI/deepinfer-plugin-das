@@ -2,6 +2,7 @@
 import hashlib
 from pathlib import Path
 import sys
+from .integrations.bindings import bind
 
 
 def prepare(layer):
@@ -72,10 +73,10 @@ def install():
         if not name.startswith('deepinfer.'):
             continue
         if getattr(module, 'prefill_attn_varlen_sparse', None) is original_prefill:
-            module.prefill_attn_varlen_sparse = prefill
+            bind(module, 'prefill_attn_varlen_sparse', prefill)
         if getattr(module, 'decode_mla_mqa_sparse', None) is original_decode:
-            module.decode_mla_mqa_sparse = decode
-    backend.prefill_attn_varlen_sparse = prefill
-    backend.decode_mla_mqa_sparse = decode
-    V4AttentionBase._wv_and_o_proj = wv
+            bind(module, 'decode_mla_mqa_sparse', decode)
+    bind(backend, 'prefill_attn_varlen_sparse', prefill)
+    bind(backend, 'decode_mla_mqa_sparse', decode)
+    bind(V4AttentionBase, '_wv_and_o_proj', wv)
     return {'backend_source_sha256': hashlib.sha256(Path(backend.__file__).read_bytes()).hexdigest()}

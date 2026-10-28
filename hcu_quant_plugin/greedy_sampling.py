@@ -7,6 +7,7 @@ retain the original sampler, including its RNG namespace.
 from contextvars import ContextVar
 import functools
 import sys
+from .integrations.bindings import bind
 
 _GREEDY = ContextVar('hcu_target_greedy', default=False)
 _INSTALLED = False
@@ -68,9 +69,9 @@ def install():
 
     for name, holder in list(sys.modules.items()):
         if name.startswith('deepinfer.') and getattr(holder, 'fused_sample', None) is original_sample:
-            holder.fused_sample = sample
-    module.fused_sample = sample
-    Sampler.forward = forward
+            bind(holder, 'fused_sample', sample)
+    bind(module, 'fused_sample', sample)
+    bind(Sampler, 'forward', forward)
     _INSTALLED = True
     return {'provider': 'greedy argmax; existing transformed logprobs',
             'scope': 'target-only all-greedy request metadata, non-greedy fallback'}

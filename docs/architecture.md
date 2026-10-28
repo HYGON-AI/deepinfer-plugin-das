@@ -41,4 +41,6 @@ flowchart TD
 
 框架入口、metadata 与类识别留在 DeepInfer bridge 或模型集成层；可复用的张量算子由共用 adapter 的路由提供。模型独有布局、直接加载和 replay 策略可继续由插件组合。
 
-当前仍有 `kernels/native_indexer.py`、`kernels/router_bridge.py` 等混合框架识别/绑定逻辑，尚未完成分离。plugin 的替换也尚未全部进入 adapter 的统一 registry。具体分层目标见[目录规范](directories.md)。
+`integrations/native_indexer.py` 负责框架 metadata 转换，张量参数传给 `kernels/native_indexer.py`；路由层的模型识别位于 `integrations/router_bridge.py`。安装期模块/类替换通过 `hcu_adapter.ops.registry.replace` 登记预期基线、namespace 和覆盖历史。
+
+模型实例的权重、运行时资源与方法绑定继续由 prepare 管理。统一 registry 不代替模型状态报告；此次整理不改变已定义的模型策略，也不证明迁移后数值/性能已通过。迁移记录见 [history](history/2026-10-28-shared-adapter.md)。
