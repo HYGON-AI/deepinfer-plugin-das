@@ -6,6 +6,8 @@
 |---|---|
 | [阅读指南](reading-guide.md) | 按任务选择文档 |
 | [安装与启用](installation.md) | 依赖、源码接入、启动顺序和加载检查 |
+| [能力开发](plugins.md) | 新能力设计、接入与交付步骤 |
+| [版本升级](upgrading.md) | 上游接管分析、依赖升级与回退 |
 | [配置说明](configuration.md) | 参数、默认值、支持组合和环境变量 |
 | [排障与回退](troubleshooting.md) | 常见故障、定位方式和版本回退 |
 
@@ -15,6 +17,9 @@
 |---|---|
 | [架构](architecture.md) | 模块职责与运行时装配 |
 | [职责与组合契约](governance.md) | adapter/plugin 分工、绑定所有权与回退 |
+| [目录规范](directories.md) | 文件归属、当前布局与拆分方向 |
+| [代码约定](code-style.md) | 接口、导入、生成源码与风格规则 |
+| [验证规范](validation.md) | 分层检查、组合与结论范围 |
 | [开发规范](contributing.md) | 开发、升级、提交和跨仓协作 |
 | [CI 与检查](ci.md) | 检查命令及覆盖范围 |
 | [来源与许可](sources.md) | 继承源码版本、参考来源与许可 |

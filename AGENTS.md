@@ -1,6 +1,6 @@
 # 仓库工作约定
 
-先读 `docs/README.md`、`docs/reading-guide.md`、`docs/governance.md`，再按任务读安装、配置或开发文档。
+先读 `docs/README.md`、`docs/reading-guide.md`、`docs/governance.md`；改代码再读 `docs/code-style.md`、`docs/directories.md`、`docs/plugins.md`，升级读 `docs/upgrading.md`，验证范围读 `docs/validation.md`。
 
 - 本仓包含运行时实现，包名为 `hcu_quant_plugin`。不修改 DeepInfer upstream、共享 adapter 或其他任务的冻结快照来迎合本仓检查。
 - adapter 与 plugin 可以组合运行。新增行为先说明归属、目标函数、加载顺序、版本依赖和有效回退，不把最后一次赋值视为合法组合。
