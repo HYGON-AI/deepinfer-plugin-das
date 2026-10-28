@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import time
+from .integrations.bindings import bind
 
 _INFO = {}
 _REPORT = None
@@ -329,14 +330,14 @@ def install(*, logical_attention=False):
                                          weight=attn_module.out_proj.weight)
 
     hf_config.load_hf_model_config = hugging_face.load_hf_model_config = config
-    hugging_face.prepare_hf_coverage = coverage
+    bind(hugging_face, 'prepare_hf_coverage', coverage)
     model_loader.build_model_on_meta = deepseek.build_model_on_meta = build
     model_loader.load_hf_checkpoint = deepseek.load_hf_checkpoint = load
-    ReplicatedLinear.__init__ = linear
+    bind(ReplicatedLinear, '__init__', linear)
     utils.merge_linear_weights = attn.merge_linear_weights = dflash.merge_linear_weights = merge
-    dflash._clone_linear_weight = clone
-    mlp.process_moe_weight = moe
-    attn.V4AttentionBase._permute_q_b_proj_for_fused = q
-    attn.V4AttentionBase._init_wv_o_proj = wv
+    bind(dflash, '_clone_linear_weight', clone)
+    bind(mlp, 'process_moe_weight', moe)
+    bind(attn.V4AttentionBase, '_permute_q_b_proj_for_fused', q)
+    bind(attn.V4AttentionBase, '_init_wv_o_proj', wv)
     _LOGICAL_ATTENTION = logical_attention
     _INSTALLED = True

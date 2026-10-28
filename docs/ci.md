@@ -19,3 +19,5 @@ L0 仅用标准库，检查 Python AST、JSON 解析、Markdown 本仓相对文�
 未配置 GPU runner，也没有自动发布 wheel/image。远端执行结果在 GitHub Actions 中查看。用户要求的额外验证按任务执行，不默认新增单测或启动完整测试套件。
 
 运行时检查的层次见[验证规范](validation.md)。参考方法库的工具测试、网页构建和 Skill 校验只适用于其相应资源，本仓未分发这些资源，不照搬为不存在的 CI 命令。本仓按用户要求默认执行 lint，不新增单测。
+
+L0 还检查 `kernels/` 不导入 DeepInfer/SGLang/vLLM 或 integration、无安装入口；其余检查保持既有命令。此次只跑 lint，Graph、精度及性能回归由配套节点验证记录承担。

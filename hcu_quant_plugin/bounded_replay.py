@@ -1,3 +1,4 @@
+from .integrations.bindings import bind
 """SGLang target-only tail: last KV source + 1, 128 rows, interleaved CP."""
 
 _INSTALLED = False
@@ -14,7 +15,7 @@ def install():
     from deepinfer.model_executor.utils import Movable
     from deepinfer.worker.model_runner import ModelRunner
     from deepinfer.model_executor.models.v4_modules.attn import V4Attention
-    from kernels import context_parallel
+    from hcu_adapter.kernels import context_parallel
     from .kernels.interleave_cp import prepare, boundary
 
     if envs.DEEPINFER_USE_NEXTN_DECODE:
@@ -86,12 +87,12 @@ def install():
                 cross.loaded_prefill_kv_main_offset = offset
         return original_prefill_kv(layer, total, offset, device, cross)
 
-    V4Attention._prepare_prefill_kv = prefill_kv
-    metadata.prepare_prompt_v4 = prompt
-    ModelRunner.load_model = load
-    DeepseekDecoderLayer.forward = forward
-    context_parallel.prepare_mirror = prepare
-    context_parallel.yoco_boundary = boundary
+    bind(V4Attention, '_prepare_prefill_kv', prefill_kv)
+    bind(metadata, 'prepare_prompt_v4', prompt)
+    bind(ModelRunner, 'load_model', load)
+    bind(DeepseekDecoderLayer, 'forward', forward)
+    bind(context_parallel, 'prepare_mirror', prepare)
+    bind(context_parallel, 'yoco_boundary', boundary)
     _INSTALLED = True
 
 

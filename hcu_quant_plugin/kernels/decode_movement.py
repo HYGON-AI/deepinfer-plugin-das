@@ -89,7 +89,7 @@ def rope(x, positions, cos, sin, rotary_dim, offset, is_neox, conjugate, backend
             or cos.untyped_storage().data_ptr() != sin.untyped_storage().data_ptr()
             or sin.storage_offset() != cos.storage_offset() + half):
         return _ORIGINAL_ROPE(x, positions, cos, sin, rotary_dim, offset, is_neox, conjugate, backend)
-    from kernels.lightop_ops import apply_rotary
+    from hcu_adapter.kernels.lightop_ops import apply_rotary
 
     # Both inputs are halves of the same immutable table. Reuse that table;
     # concatenating its full context length at every decode layer is redundant.
@@ -98,16 +98,3 @@ def rope(x, positions, cos, sin, rotary_dim, offset, is_neox, conjugate, backend
     apply_rotary(out[..., offset:offset + rotary_dim], cache,
                  positions=positions, interleaved=not is_neox, conjugate=False)
     return out
-
-
-def install():
-    global _ORIGINAL_COMPRESS, _ORIGINAL_ROPE
-    from kernels import compress, fused_transform
-
-    if _ORIGINAL_COMPRESS is None:
-        _ORIGINAL_COMPRESS = compress.compress_decode
-        _ORIGINAL_ROPE = fused_transform._rope
-        compress.compress_decode = compress_decode
-        fused_transform._rope = rope
-    return {'pair_pool': 'SGLang FP32 arithmetic, two kernels with deterministic ring writes',
-            'rotary_table': 'zero-copy view of shared cos/sin storage; original fallback otherwise'}

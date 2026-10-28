@@ -13,3 +13,5 @@
 - 运行硬件任务须有任务范围内授权，核验资源归属，不停止其他任务，不更换共享算子库。
 - 保留既有版权/许可声明；新增设计、来源和验证解释写文档或 manifest，不给运行时堆说明性注释。
 - 提交前核对工作区和本次 diff，保留同事改动。推送、建仓、公开发布分别遵循用户授权；私有仓推送不意味着授权改为公开。
+
+开发规约以 adapter-das 的 `skills/hcu-adapter-dev/SKILL.md`、`docs/governance.md` 为主；本文及 hcu-sglang-plugin 方法文档作补充。模型策略保留在 plugin，共用数值/能力路由归 adapter。模块/类替换使用 `integrations.bindings.bind`；禁止在 `kernels` 中导入宿主框架或定义安装入口。

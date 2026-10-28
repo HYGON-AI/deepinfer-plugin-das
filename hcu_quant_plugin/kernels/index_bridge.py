@@ -116,14 +116,3 @@ def convert_kv_index(indices, lengths, tables, block_size):
             indices, lengths, tables, indices.shape[1], indices.shape[2],
             tables.shape[1], block_size, *indices.stride(), *lengths.stride(),
             *tables.stride(), 256)
-
-
-def install():
-    """Bind before tilelang factory closures are created during model setup."""
-    from kernels import index_ops
-
-    names = ('load_kv_index', 'candidate_compact_lens',
-             'restore_candidate_indices', 'convert_kv_index')
-    for name in names:
-        setattr(index_ops, name, globals()[name])
-    return list(names)

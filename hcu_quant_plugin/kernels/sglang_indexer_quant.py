@@ -163,14 +163,3 @@ def quantize_groups(x, fmt, group, sf_format):
     sf = scales.view(torch.uint8).view(*shape[:-1], 4)
     sf_float = (sf.to(torch.int32) << 23).view(torch.float32)
     return q.view(*shape[:-1], 64), sf, sf_float
-
-
-def install():
-    global _ORIGINAL
-    from kernels import fused_transform
-
-    if _ORIGINAL is None:
-        _ORIGINAL = fused_transform.quantize_groups
-        fused_transform.quantize_groups = quantize_groups
-    return {'provider': 'bdb08e8 _quantize_fp4_indexer_kernel RNE=True',
-            'scope': 'BF16 contiguous head128, block32 UE8M0; other formats retain provider'}

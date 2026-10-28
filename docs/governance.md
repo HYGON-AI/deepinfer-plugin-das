@@ -37,3 +37,7 @@ SGLang 已有某能力不等于 DeepInfer 已有，不能仅据此把实现全�
 | not-applicable | 此能力明确不支持该组合，给出理由 |
 
 采用 official + adapter + plugin 的固定组合验证。纯 official 或 official + plugin 只在声明支持时要求执行；当前插件依赖 adapter，不能声称独立运行。历史数值与性能结果不晋级未测特性。验证矩阵与状态用法见[验证规范](validation.md)。
+
+## 共用 adapter 版本
+
+当前代码面向统一 adapter-das 的 DeepInfer bridge。开发规约以该仓为主，参考 hcu-sglang-plugin 的文档组织作补充。模块/类覆盖通过 adapter 的 `replace` API，重复 owner 冲突应报错；安装失败后换新 worker，不在半安装状态继续运行。

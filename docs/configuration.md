@@ -57,3 +57,7 @@ policy = ChannelFP8Config.sglang_aligned(enable_dspark=False).to_dict()
 ## 本地路径
 
 使用 `PLUGIN`、`ADAPTER`、`OFFICIAL`、`MODEL`、`ARTIFACTS` 作为文档中的 shell 变量，填写运行环境内的真实位置。这些不是插件自动识别的新环境接口。个人路径可保存在 ignored `.env`，仅显式加载自己维护的可信文件。不得将模型、凭据或用户原始请求提交到仓库。
+
+## adapter 配置迁移
+
+使用 `HCU_ADAPTER_HOST=deepinfer`，平台语义使用公共 `HCU_PLATFORM_SEMANTICS=cuda`。原独立 adapter 的 `runtime` 配置移至 `hosts.deepinfer`。plugin 模型策略和变量名称不变；完整启动顺序见 [安装](installation.md)。

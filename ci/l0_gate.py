@@ -22,7 +22,17 @@ def main():
         try:
             source = path.read_text(encoding='utf-8')
             if path.suffix == '.py':
-                ast.parse(source, filename=str(rel))
+                tree = ast.parse(source, filename=str(rel))
+                if rel.parts[:2] == ('hcu_quant_plugin', 'kernels'):
+                    for node in ast.walk(tree):
+                        modules = ([node.module or ''] if isinstance(node, ast.ImportFrom)
+                                   else [alias.name for alias in node.names] if isinstance(node, ast.Import) else [])
+                        for module in modules:
+                            if module.split('.')[0] in {'deepinfer', 'sglang', 'vllm', 'integrations'} or module.startswith(('hcu_adapter.bridges', 'hcu_quant_plugin.integrations')):
+                                failures.append(f'{rel}:{node.lineno}: kernel imports framework glue {module}')
+                    for node in tree.body:
+                        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in {'install', '_install'}:
+                            failures.append(f'{rel}:{node.lineno}: kernel installs framework bindings')
                 counts['python'] += 1
             elif path.suffix == '.json':
                 json.loads(source)

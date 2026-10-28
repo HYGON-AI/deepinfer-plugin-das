@@ -44,7 +44,7 @@ def topk(input, topk, sorted=False, begin=None, end=None, indices_type=torch.int
         return _ORIGINAL(input, topk, sorted, begin, end, indices_type, sorted_index, hint,
                          output_idx, output_idx_offset, idx_oob_fill_value, value_oob_fill_value,
                          return_value, abort_when_nan_found)
-    from kernels.deepselect import _aligned
+    from hcu_adapter.kernels.deepselect import _aligned
     from lightop.fuse_topk_transform import topk_transform_ragged_v2
 
     if (input.ndim != 2 or input.stride(-1) != 1 or not input.is_cuda
@@ -77,17 +77,3 @@ def topk(input, topk, sorted=False, begin=None, end=None, indices_type=torch.int
                      width, topk, output_idx_offset is not None, idx_oob_fill_value,
                      output_idx.stride(0), triton.next_power_of_2(topk), num_warps=4)
     return None, output_idx
-
-
-def install():
-    global _ORIGINAL
-    from deep_select import interface
-
-    if _ORIGINAL is not None:
-        return
-    _ORIGINAL = interface.topk
-    if _ORIGINAL.__module__ != 'kernels.lightop_ops':
-        raise RuntimeError('Top-k bridge requires the qualified LightOp provider')
-    for name, module in list(sys.modules.items()):
-        if name.startswith(('deepinfer.', 'deep_select')) and getattr(module, 'topk', None) is _ORIGINAL:
-            module.topk = topk

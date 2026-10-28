@@ -47,14 +47,11 @@ def _candidate_table(Blocks, Pages, Out, K: tl.constexpr, BS: tl.constexpr,
     tl.store(Out + row * K + col, tl.where(block >= 0, physical, 0), col < K)
 
 
-def paged_sparse_decode(q, cache, weights, metadata, capacity, block):
+def paged_sparse_decode(q, cache, weights, blocks, pages, lens, capacity, block):
     from lightop import attention, op
-    from deepinfer.model_executor.layers.tilelang_ops.candidate_blocks import get_candidate_compact_lens
     from .native_pages import indexer_view
 
-    native, pages = indexer_view(cache, metadata['block_table'])
-    blocks = metadata['blocks'][:, :capacity]
-    lens = get_candidate_compact_lens(blocks, metadata['lens'].reshape(-1), block)
+    native, pages = indexer_view(cache, pages)
     table = torch.empty_like(blocks, memory_format=torch.contiguous_format)
     _candidate_table[(blocks.shape[0], triton.cdiv(capacity, 256))](
         blocks, pages, table, capacity, blocks.stride(0), pages.stride(0), block, 256)
@@ -64,17 +61,14 @@ def paged_sparse_decode(q, cache, weights, metadata, capacity, block):
                                   lens, table, schedule, capacity * block, block, None)
 
 
-def sparse_prefill(layer, q, cache, weights, metadata, chunk, blocks, block):
+def sparse_prefill(q, cache, weights, chunk, blocks, block, ks, ke, max_kv_len, segments):
     from lightop.attention import get_paged_sparse_mqa_logits_metadata, sparse_fp8_fp4_paged_mqa_logits
     from .indexer_pages import _request_starts
 
     native, _ = native_view(cache)
-    ks = metadata.ks[layer.ratio_key][chunk].contiguous()
-    ke = metadata.ke[layer.ratio_key][chunk].contiguous()
     lengths = (ke - ks).clamp_min(0).contiguous()
-    pages = triton.cdiv(layer.max_kv_len, 64)
+    pages = triton.cdiv(max_kv_len, 64)
     table = torch.empty((ks.shape[0], pages), dtype=torch.int32, device=cache.device)
-    segments = metadata.load_segments_ca[layer.ratio_key]
     _prefill_table[(ks.shape[0], triton.cdiv(pages, 128))](
         segments, ks, ke, table, ks.shape[0], pages, segments.shape[0],
         cache.shape[1], cache.stride(0), native.stride(0), 128)
@@ -89,23 +83,3 @@ def sparse_prefill(layer, q, cache, weights, metadata, chunk, blocks, block):
         (q[0][chunk], q[1][chunk]), native, weights[chunk].float().contiguous(),
         schedule, selected.shape[1], block, context_lens=lengths,
         sparse_kv_block_indices=selected, is_prefill=True)
-
-
-def install():
-    from deepinfer.model_executor.models.v4_modules.index_attn import MQA
-
-    original_load = MQA._load_prefill_kv
-    original_compute = MQA._compute_prefill_p_sum
-
-    def load(layer, cache, metadata, cross):
-        if layer.use_candidate_topk:
-            return cache, None
-        return original_load(layer, cache, metadata, cross)
-
-    def compute(layer, q, kv, weights, metadata, chunk, blocks, block, cross):
-        if blocks is not None:
-            return sparse_prefill(layer, q, kv[0], weights, metadata, chunk, blocks, block)
-        return original_compute(layer, q, kv, weights, metadata, chunk, blocks, block, cross)
-
-    MQA._load_prefill_kv = load
-    MQA._compute_prefill_p_sum = compute
