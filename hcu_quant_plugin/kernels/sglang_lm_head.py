@@ -1,0 +1,13 @@
+"""SGLang default unquantized HCU LM-head output boundary."""
+import torch
+
+
+def logits(hidden, weight, vocab_size):
+    if (hidden.dtype != torch.bfloat16 or weight.dtype != torch.bfloat16
+            or hidden.ndim != 2 or weight.ndim != 2
+            or weight.shape != (vocab_size, hidden.shape[1])
+            or not hidden.is_cuda or weight.device != hidden.device):
+        raise ValueError('SGLang target LM head requires BF16 hidden and vocabulary weights')
+    # bdb08e8 LogitsProcessor._compute_lm_head with enable_lm_head_fp32=False,
+    # followed by its FP32 logits exposure. Do not silently keep FP32 GEMM output.
+    return torch.mm(hidden, weight.T).float()

@@ -1,0 +1,1 @@
+Pinned SGLang bdb08e8 JIT sources, copied without numerical edits. Original copyright/license headers retained. Only the framework-independent HIP/TVM-FFI build wrapper is supplied by this plugin. Source hashes are recorded in source-manifest.json.
