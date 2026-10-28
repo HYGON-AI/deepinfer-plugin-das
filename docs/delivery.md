@@ -14,4 +14,4 @@
 
 ## 远端交付
 
-目标为用户确认的私有仓库 `maxiaobetter/hcu-deepinfer-plugin`。本记录初次提交时尚未运行远端 CI；发布后以 GitHub Actions 的实际运行结果为准。CPU lint 通过不等于新增 GPU 验收。
+已创建用户确认的[私有仓库](https://github.com/maxiaobetter/hcu-deepinfer-plugin)。首次推送尚未成功：SSH 22/443 连接均被关闭，HTTPS 授权缺少上传 workflow 所需的 `workflow` scope。等待用户完成授权后重试；远端 CI 尚未运行。CPU lint 通过不等于新增 GPU 验收。
