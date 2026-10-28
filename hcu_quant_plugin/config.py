@@ -1,0 +1,88 @@
+"""Explicit policy for the independent DeepInfer quantization plugin."""
+
+from dataclasses import asdict, dataclass
+
+
+@dataclass(frozen=True)
+class ChannelFP8Config:
+    linear_backend: str = 'triton'
+    moe_backend: str = 'triton'
+    decode_backend: str = 'contiguous'
+    prefill_backend: str = 'existing'
+    decode_max_tokens: int = 32
+    indexer_logits_dtype: str = 'fp32'
+    enable_dspark: bool = False
+    draft_decode_backend: str = 'masked_ll'
+    attention_backend: str = 'existing'
+    dense_input_policy: str = 'existing'
+    shared_input_policy: str = 'existing'
+    mhc_backend: str = 'existing'
+    mhc_draft_backend: str = 'existing'
+
+    def __post_init__(self):
+        if self.mhc_backend == 'sglang' and (
+                self.dense_input_policy != 'attention_bf16' or self.prefill_backend != 'sglang'):
+            raise ValueError('Full SGLang mHC requires BF16 attention and normal-prefill consumers')
+        if self.prefill_backend not in ('existing', 'sglang'):
+            raise ValueError('Prefill backend must be existing or sglang')
+        if self.prefill_backend == 'sglang' and (
+                self.linear_backend != 'deepgemm' or self.moe_backend != 'deepgemm'
+                or self.decode_backend != 'masked_ll' or self.shared_input_policy != 'sglang_bf16'
+                or (self.enable_dspark and self.draft_decode_backend != 'masked_ll')):
+            raise ValueError('SGLang prefill requires native FP8, BF16 shared inputs and masked decode')
+        if self.shared_input_policy not in ('existing', 'sglang_bf16'):
+            raise ValueError('Shared input policy must be existing or sglang_bf16')
+        if self.shared_input_policy == 'sglang_bf16' and self.linear_backend != 'deepgemm':
+            raise ValueError('Shared BF16 inputs require native per-token FP8 Linears')
+        if self.dense_input_policy not in ('existing', 'attention_bf16'):
+            raise ValueError('Dense input policy must be existing or attention_bf16')
+        if self.dense_input_policy != 'existing' and self.linear_backend != 'deepgemm':
+            raise ValueError('Raw BF16 attention inputs require native per-token FP8 Linears')
+        if self.attention_backend not in ('existing', 'sglang_bf16'):
+            raise ValueError('Attention backend must be existing or sglang_bf16')
+        if self.mhc_draft_backend not in ('existing', 'sglang'):
+            raise ValueError('Draft mHC backend must be existing or sglang')
+        if self.mhc_draft_backend == 'sglang' and not self.enable_dspark:
+            raise ValueError('Draft mHC requires enable_dspark')
+        if self.mhc_draft_backend == 'sglang' and self.mhc_backend not in ('sglang_stats', 'sglang'):
+            raise ValueError('Draft mHC requires explicit SGLang stats policy')
+        if self.mhc_backend not in ('existing', 'sglang_stats', 'sglang'):
+            raise ValueError('mHC backend must be existing, sglang_stats or sglang')
+        if self.linear_backend not in ('triton', 'deepgemm'):
+            raise ValueError('Linear backend must be triton or deepgemm')
+        if self.moe_backend not in ('triton', 'deepgemm'):
+            raise ValueError('MoE backend must be triton or deepgemm')
+        if type(self.enable_dspark) is not bool:
+            raise TypeError('enable_dspark must be a boolean')
+        if self.draft_decode_backend not in ('contiguous', 'masked_ll'):
+            raise ValueError('draft_decode_backend must be contiguous or masked_ll')
+        if self.indexer_logits_dtype not in ('bf16', 'fp32'):
+            raise ValueError('Indexer logits dtype must be bf16 or fp32')
+        if self.decode_backend not in ('contiguous', 'masked_ll'):
+            raise ValueError('Decode backend must be contiguous or masked_ll')
+        if type(self.decode_max_tokens) is not int or not 1 <= self.decode_max_tokens <= 128:
+            raise ValueError('decode_max_tokens must be an integer in [1, 128]')
+        if self.decode_backend == 'masked_ll' and self.moe_backend != 'deepgemm':
+            raise ValueError('masked_ll requires DeepGEMM experts')
+        if self.enable_dspark and self.decode_backend != 'masked_ll':
+            raise ValueError('DSpark qualification requires masked_ll target')
+
+    @classmethod
+    def sglang_aligned(cls, *, enable_dspark=False):
+        """One combined policy for this model; acceptance remains evidence-based."""
+        return cls(linear_backend='deepgemm', moe_backend='deepgemm',
+                   decode_backend='masked_ll', prefill_backend='sglang',
+                   decode_max_tokens=48, indexer_logits_dtype='fp32',
+                   enable_dspark=enable_dspark, draft_decode_backend='masked_ll',
+                   attention_backend='sglang_bf16', dense_input_policy='attention_bf16',
+                   shared_input_policy='sglang_bf16', mhc_backend='sglang',
+                   mhc_draft_backend='sglang' if enable_dspark else 'existing')
+
+    def to_dict(self):
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, value):
+        if not isinstance(value, dict) or set(value) - set(cls.__dataclass_fields__):
+            raise ValueError('Unknown channel-FP8 configuration fields')
+        return cls(**value)
