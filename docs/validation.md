@@ -1,6 +1,6 @@
 # 验证记录与能力范围
 
-本文区分历史模型结果、本次仓库交付和未验证项。下列数字来自本地冻结 v47 验收记录，原始模型/trace 文件不随 Git 分发。
+本文保存冻结版本的模型验证结果。下列数字来自本地冻结 v47 验收记录，原始模型/trace 文件不随 Git 分发。
 
 ## 2026-10-27 v47 历史验证
 
@@ -43,4 +43,3 @@ DP8EP8、低延迟 masked、Graph batch6/global48、65536输入→512输出、NE
 | channel-FP8 EPLB 权重迁移 | 未验收，rearrangement 禁止 |
 | 完整统一 registry / 快关 / framework-free 拆分 | pending |
 | wheel、服务部署、多机与其他模型 | 本次未验证 |
-| 本次文档、仓库和 lint 交付 | 结果见 [交付记录](delivery.md) |

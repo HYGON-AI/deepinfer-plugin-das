@@ -42,13 +42,11 @@ policy = ChannelFP8Config.sglang_aligned(enable_dspark=False).to_dict()
 | DEEPINFER_PREFILL_STORE_EXTRA_STATE | upstream；v47 使用1 |
 | AITER_JIT_DIR / AITER_CODE_OBJECT_VERSION | vendor；合格 mHC 构建路径与版本5 |
 
-`HCU_*` 的共同前缀不意味着配置已汇入一个注册表。plugin 目前直接读取自己的环境参数，adapter 配置文件不解析 `ChannelFP8Config`。正确部署零手工开关是整合目标，当前仍需准备配套启动环境。
+`HCU_*` 的共同前缀不意味着配置已汇入一个注册表。plugin 目前直接读取自己的环境参数，adapter 配置文件不解析 `ChannelFP8Config`。
 
-## 功能限制
+## 支持范围
 
-`NEXTN0` 指 `DEEPINFER_USE_NEXTN_DECODE=0`：关闭 DSpark 推测解码，使用主模型常规逐 token 解码。当前 plugin 的 native-cache/bounded-replay 组合暂不支持 DSpark；这是该实现的限制，不能推广为 DeepInfer 或 SGLang 框架不支持。`bounded_replay.install()` 会拒绝非零 NEXTN，并在 compact 模式下将计算所用的 `max_backtracking_tokens` 设为 0（保留物理回滚环）。草稿、验证及接受/拒绝后的缓存状态组合还需适配和验收，不能仅删除守卫来启用。
-
-`sglang_aligned(True)` 可构造配置，不代表其能通过安装。EPLB expert rearrangement 必须关闭。未覆盖的模型几何、权重格式、vendor ABI 或源码 pin 会报错，不应通过删守卫处理。
+当前原生缓存 + bounded replay 路径需设置 `DEEPINFER_USE_NEXTN_DECODE=0`、`enable_dspark=False`（关闭 DSpark 推测解码），并关闭 EPLB expert rearrangement。
 
 ## 本地路径
 

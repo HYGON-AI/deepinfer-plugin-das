@@ -2,7 +2,7 @@
 
 | 任务 | 顺序 | 交付边界 |
 |---|---|---|
-| 使用已有插件 | README → installation → configuration → validation | 确认固定依赖与声明支持范围 |
+| 使用已有插件 | README → installation → configuration | 确认固定依赖与声明支持范围 |
 | 修改能力 | architecture → governance → contributing → ci | 实现、绑定、配置、文档与适用验证 |
 | 接入共用 adapter | governance → architecture → configuration | 明确每个目标的提供者和装配顺序 |
 | 升级上游或算子库 | contributing → sources → validation | 新版本重新验收，保留 last-good |

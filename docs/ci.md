@@ -14,4 +14,4 @@ L0 仅用标准库，检查 Python AST、JSON 解析、Markdown 本仓相对文�
 
 当前不检查 Markdown 标题锚点、Mermaid 渲染、全部敏感信息模式、算子登记完整性、数值、Graph 或性能。仓库推送前另检查暂存文件与可疑凭据。Python语法通过不等于运行接口兼容。
 
-未配置 GPU runner，也没有自动发布 wheel/image。GitHub workflow 文件存在不代表远端运行成功，真实状态记入交付记录。用户要求的额外验证按任务执行，不默认新增单测或启动完整测试套件。
+未配置 GPU runner，也没有自动发布 wheel/image。远端执行结果在 GitHub Actions 中查看。用户要求的额外验证按任务执行，不默认新增单测或启动完整测试套件。
