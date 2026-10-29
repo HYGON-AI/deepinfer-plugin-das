@@ -3,16 +3,24 @@ import torch
 
 
 def decode(q, cache, indices, scale, sink, length, extra_cache=None,
-           extra_indices=None, extra_length=None, *, metadata):
+           extra_indices=None, extra_length=None, *, metadata, swa_latest_first=False):
     from flash_mla.flash_mla_interface import flash_mla_with_kvcache
 
     if not q.shape[0]:
         return torch.empty_like(q),torch.empty(q.shape[:2],dtype=torch.float32,device=q.device)
-    from .native_pages import attention_view
+    from .native_pages_triton import attention_view
 
-    packed, selected = attention_view(cache, indices)
+    if swa_latest_first:
+        from .decode_indices_triton import attention_view as target_view
+
+        packed, selected, length = target_view(cache, indices, length, latest_first=True)
+    else:
+        packed, selected = attention_view(cache, indices)
     if extra_cache is None:
         extra, extra_selected = None, None
+    elif swa_latest_first:
+        extra, extra_selected, extra_length = target_view(
+            extra_cache, extra_indices, extra_length, min_length=1)
     else:
         extra, extra_selected = attention_view(extra_cache, extra_indices)
     # Upstream owns one schedule per attention configuration and forward.

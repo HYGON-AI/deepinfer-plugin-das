@@ -1,5 +1,5 @@
 from .integrations.bindings import bind
-"""SGLang target-only tail: last KV source + 1, 128 rows, interleaved CP."""
+"""SGLang target and DSpark tail: last KV source + 1, 128 rows, interleaved CP."""
 
 _INSTALLED = False
 
@@ -15,11 +15,11 @@ def install():
     from deepinfer.model_executor.utils import Movable
     from deepinfer.worker.model_runner import ModelRunner
     from deepinfer.model_executor.models.v4_modules.attn import V4Attention
-    from hcu_adapter.kernels import context_parallel
-    from .kernels.interleave_cp import prepare, boundary
+    from hcu_adapter.kernels import context_parallel_rccl as context_parallel
+    from .kernels.interleave_cp_triton import prepare, boundary
 
-    if envs.DEEPINFER_USE_NEXTN_DECODE:
-        raise ValueError('Native-flow candidate currently qualifies target-only replay; DSpark needs separate validation')
+    if envs.DEEPINFER_USE_NEXTN_DECODE not in (0, 5):
+        raise ValueError('Native replay supports target-only or five-proposal DSpark')
     mode = envs.DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE
     if mode not in ('off', 'compact'):
         raise ValueError('Native-flow replay uses compact mode')
@@ -32,8 +32,8 @@ def install():
     original_prefill_kv = V4Attention._prepare_prefill_kv
 
     def prompt(args):
-        # Target-only forward needs the SWA window. Keep the physical rollback
-        # ring intact, but do not compute a speculative extra query row.
+        # Prompt initialization needs only the SWA window, including the captured
+        # DSpark features. Physical rollback rings retain their full capacity.
         if mode == 'compact':
             args.max_backtracking_tokens = 0
         return original_prompt(args)
@@ -105,8 +105,14 @@ def prepare(model):
     boundary = max(sources) + 1
     if sources != [2, 8, 14, 20]:
         raise ValueError(f'Unexpected target KV source topology: {sources}')
+    draft = model.MTP_module
+    target_ids = tuple(draft.target_layer_ids) if draft is not None else ()
+    if target_ids and any(i < boundary for i in target_ids):
+        raise ValueError('DSpark feature capture must follow the native replay boundary')
     if envs.DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE == 'compact':
         trunk.yoco_boundary_layer_idx = boundary
+        trunk.dflash_targets_in_consumer = bool(target_ids)
     return {'kv_sources': sources, 'late_layer_start': boundary, 'keep_tokens': 128,
-            'cp': 'round-robin', 'scope': 'target-only; no speculative replay qualification',
+            'cp': 'round-robin', 'dspark_feature_layers': list(target_ids),
+            'scope': 'shared target/draft tail; full physical rollback ring retained',
             'mode': envs.DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE}

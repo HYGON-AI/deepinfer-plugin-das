@@ -18,8 +18,32 @@ class ChannelFP8Config:
     shared_input_policy: str = 'existing'
     mhc_backend: str = 'existing'
     mhc_draft_backend: str = 'existing'
+    packed_decode_inputs: bool = False
+    scale_routed_output: bool = False
+    compressor_bf16_rounding: bool = False
+    expert_dispatch_policy: str = 'deepinfer'
 
     def __post_init__(self):
+        if self.expert_dispatch_policy not in ('deepinfer', 'sglang_static'):
+            raise ValueError('Expert dispatch policy must be deepinfer or sglang_static')
+        if self.expert_dispatch_policy == 'sglang_static' and (
+                self.prefill_backend != 'sglang' or self.indexer_logits_dtype != 'fp32'):
+            raise ValueError('Static expert dispatch requires the combined SGLang router policy')
+        if self.linear_backend == 'deepgemm' and (
+                self.dense_input_policy != 'attention_bf16' or self.shared_input_policy != 'sglang_bf16'
+                or self.attention_backend != 'sglang_bf16' or self.mhc_backend != 'sglang'
+                or self.prefill_backend != 'sglang'):
+            raise ValueError('Native channel FP8 requires the combined BF16 producer policy; packed activation compatibility is removed')
+        if type(self.packed_decode_inputs) is not bool:
+            raise TypeError('packed_decode_inputs must be a boolean')
+        if type(self.compressor_bf16_rounding) is not bool:
+            raise TypeError('compressor_bf16_rounding must be a boolean')
+        if self.compressor_bf16_rounding and self.attention_backend != 'sglang_bf16':
+            raise ValueError('Compressor BF16 rounding requires the SGLang attention policy')
+        if type(self.scale_routed_output) is not bool:
+            raise TypeError('scale_routed_output must be a boolean')
+        if self.scale_routed_output and self.prefill_backend != 'sglang':
+            raise ValueError('Output routing scale requires the combined SGLang MoE policy')
         if self.mhc_backend == 'sglang' and (
                 self.dense_input_policy != 'attention_bf16' or self.prefill_backend != 'sglang'):
             raise ValueError('Full SGLang mHC requires BF16 attention and normal-prefill consumers')
@@ -76,7 +100,9 @@ class ChannelFP8Config:
                    enable_dspark=enable_dspark, draft_decode_backend='masked_ll',
                    attention_backend='sglang_bf16', dense_input_policy='attention_bf16',
                    shared_input_policy='sglang_bf16', mhc_backend='sglang',
-                   mhc_draft_backend='sglang' if enable_dspark else 'existing')
+                   mhc_draft_backend='sglang' if enable_dspark else 'existing',
+                   packed_decode_inputs=True, scale_routed_output=True, compressor_bf16_rounding=True,
+                   expert_dispatch_policy='sglang_static')
 
     def to_dict(self):
         return asdict(self)

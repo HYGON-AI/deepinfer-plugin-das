@@ -13,6 +13,7 @@
 | `attention.py`、`kv_cache.py`、`native_cache.py` | 模型边界、KV 布局与容量接线 |
 | `bounded_replay.py` | 最后 KV 来源层后的 query 截断、CP 分布接线 |
 | `mhc.py`、`shared_experts.py`、`normal_prefill.py` | 模型层策略与 vendor 接口装配 |
+| `dspark.py`、`integrations/dspark_graph.py` | DSpark原生缓存、Markov边界、greedy/generic draft Graph |
 | `greedy_sampling.py`、`lm_head.py`、`q_lora_norm.py` | 已限定的采样与 dtype 边界 |
 | `kernels/` | Triton/torch/vendor 张量实现与布局封装 |
 | `kernels/sglang_native_src/` | 固定来源 JIT 代码及文件指纹 |
@@ -41,6 +42,8 @@ flowchart TD
 
 框架入口、metadata 与类识别留在 DeepInfer bridge 或模型集成层；可复用的张量算子由共用 adapter 的路由提供。模型独有布局、直接加载和 replay 策略可继续由插件组合。
 
-`integrations/native_indexer.py` 负责框架 metadata 转换，张量参数传给 `kernels/native_indexer.py`；路由层的模型识别位于 `integrations/router_bridge.py`。安装期模块/类替换通过 `hcu_adapter.ops.registry.replace` 登记预期基线、namespace 和覆盖历史。
+`integrations/native_indexer.py` 负责框架 metadata 转换，张量参数传给 `kernels/native_indexer.py`；路由层的模型识别位于 `integrations/router_bridge.py`。安装期模块/类替换通过 `hcu_adapter.registry.replace` 登记预期基线、namespace 和覆盖历史。
 
 模型实例的权重、运行时资源与方法绑定继续由 prepare 管理。统一 registry 不代替模型状态报告；此次整理不改变已定义的模型策略，也不证明迁移后数值/性能已通过。迁移记录见 [history](history/2026-10-28-shared-adapter.md)。
+
+DSpark配置使用三层draft、五个proposals、窗口128；bounded replay保留draft特征37/38/39，物理rollback环继续由上游管理。共享adapter迁移与DSpark整套CP/DP精度结果见[DSpark记录](history/2026-10-28-dspark.md)。

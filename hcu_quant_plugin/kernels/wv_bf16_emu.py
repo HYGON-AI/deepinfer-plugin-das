@@ -4,8 +4,8 @@ import torch
 
 
 def wv_einsum(expr, a, b, output, c=None, recipe=(1, 1, 32), epilogue=None):
-    from hcu_adapter.kernels.gemm import dequantize_fp8
-    from hcu_adapter.kernels.quant import per_token_cast
+    from hcu_adapter.kernels.gemm_emu import dequantize_fp8
+    from hcu_adapter.kernels.quant_emu import per_token_cast
 
     if expr != 'bhr,hdr->bhd' or c is not None or epilogue is not None or recipe != (1, 1, 32):
         raise ValueError('Unsupported BF16 Wv einsum contract')

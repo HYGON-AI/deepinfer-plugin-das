@@ -85,16 +85,14 @@ def activate(gate_up, masked_m, clamp_value):
     return q, sf.reshape(e, m)
 
 
-def draft_routes(indices, weights):
-    """Embed 128/top3 routing into 384/top6 without changing expert ownership.
-
-    Each rank owns 16 draft experts and 48 target slots. Only the first 16
-    slots of that rank are active; -1 routes and zero-weight padding stay inert.
-    All operations depend on static shapes and are safe to capture in a graph.
-    """
-    mapped = torch.where(indices >= 0, indices // 16 * 48 + indices % 16, -1)
-    return (torch.cat((mapped, torch.full_like(indices, -1)), dim=1),
-            torch.cat((weights, torch.zeros_like(weights)), dim=1))
+def draft_routes(indices, weights, local_experts, wire_local_experts, wire_topk):
+    if local_experts > wire_local_experts or weights.shape[1] > wire_topk:
+        raise ValueError('Draft physical capacity exceeds the shared LL allocation')
+    mapped = torch.where(indices >= 0,
+                         indices // local_experts * wire_local_experts + indices % local_experts, -1)
+    padding = (indices.shape[0], wire_topk - indices.shape[1])
+    return (torch.cat((mapped, indices.new_full(padding, -1)), dim=1),
+            torch.cat((weights, weights.new_zeros(padding)), dim=1))
 
 
 def routed(x, indices, weights, gate_up_weight, down_weight, clamp_value, stats=None, *, draft=False):
@@ -102,9 +100,9 @@ def routed(x, indices, weights, gate_up_weight, down_weight, clamp_value, stats=
         raise RuntimeError('LL runtime was not prepared at model loading')
     size, hidden, experts, topk, limit = _STATE['layout']
     logical_topk = 3 if draft else topk
-    local_experts = 16 if draft else experts // size
-    if draft and (size, hidden, experts, topk) != (8, 5120, 384, 6):
-        raise ValueError('Compact DSpark routing requires the 384/top6 target LL allocation')
+    local_experts = gate_up_weight.shape[0] if draft else experts // size
+    if draft and (size != 8 or hidden != 5120 or local_experts > experts // size):
+        raise ValueError('Draft expert rows must fit the target LL rank capacity')
     if (x.ndim != 2 or x.dtype != torch.bfloat16 or not x.is_contiguous()
             or x.shape[1] != hidden or x.shape[0] > limit
             or indices.shape != (x.shape[0], logical_topk) or indices.dtype != torch.int64
@@ -112,7 +110,7 @@ def routed(x, indices, weights, gate_up_weight, down_weight, clamp_value, stats=
             or gate_up_weight.shape[0] != local_experts or down_weight.shape[0] != local_experts):
         raise ValueError('Decode input exceeds the qualified LL layout')
     if draft:
-        indices, weights = draft_routes(indices, weights)
+        indices, weights = draft_routes(indices, weights, local_experts, experts // size, topk)
     buffer = _STATE['buffer']
     recv, count, handle, event, hook = buffer.low_latency_dispatch(
         x, indices, weights, limit, experts, quant_type=2,

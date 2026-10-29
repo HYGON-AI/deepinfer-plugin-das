@@ -38,7 +38,7 @@ def prepare(model):
 def forward(layer, hidden, out_acc=None):
     if not layer.has_shared:
         return None
-    from .kernels.shared_activation import activate
+    from .kernels.shared_activation_cpp import activate
 
     raw = hidden.raw_bf16 if isinstance(hidden, WithRawBF16) else hidden
     gate_up = layer.shared_gate_up_proj(raw)

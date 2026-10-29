@@ -29,7 +29,12 @@ def is_arch_support_pdl():
     return False
 
 
-@tilelang.jit(pass_configs=pass_configs)
+# DTK2610's HIP headers expose warpSize as a runtime proxy while this pinned
+# TileLang template declares a constexpr accessor. gfx938 executes wave64;
+# keep this compatibility workaround local to this compilation unit.
+@tilelang.jit(pass_configs=pass_configs,
+              compile_flags=['-D__AMDGCN_WAVEFRONT_SIZE=64', '-Wno-invalid-constexpr',
+                             '-mcode-object-version=5'])
 def hc_split_sinkhorn_kernel(hc: int, sinkhorn_iters: int, eps: float):
     n = T.symbolic("n")
     mix_hc = (2 + hc) * hc

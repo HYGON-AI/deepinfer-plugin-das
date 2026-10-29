@@ -21,7 +21,7 @@ def install():
     from .kernels.sglang_kv_transform import compressed_values
 
     from .native_cache import install as install_native_cache
-    from .kernels.native_pages import load_index, store_index
+    from .kernels.native_pages_triton import load_index, store_index
 
     originals = {}
     for module in (cache_engine, attn, compress):
@@ -84,7 +84,7 @@ def install():
             raise ValueError('Unsupported plugin V4 SWA transform')
         if cache_out and (out_args.out is not None or out_args.layout is not None):
             raise ValueError('Compressed KV must use the dedicated plugin binding')
-        from .kernels.sglang_native import swa_pack
+        from .kernels.sglang_native_cpp import swa_pack
 
         if norm_args is None or rope_args.conjugate or rope_args.offset not in (None, 448):
             raise ValueError('Native SWA writer requires forward RoPE and normalization')
@@ -107,6 +107,11 @@ def install():
                                      return_pre_rope_kv=return_pre_rope_kv)
         if layer.kv_compress_ratio not in (1, 2):
             raise ValueError('Only pinned low-ratio compressors are covered')
+        if layer.kv_compress_ratio == 2:
+            from .integrations.c2_compress import store as store_c2
+
+            return store_c2(layer, projected_kv, kv_cache, state_cache, input_metadata,
+                            return_pre_rope_kv=return_pre_rope_kv)
         values = layer.forward_pre_norm(projected_kv, state_cache, input_metadata)
         normed, value = compressed_values(
             values, layer.norm.weight, layer.norm.variance_epsilon,
@@ -126,7 +131,7 @@ def install():
     bind(compress.Compressor, 'forward_store_kv_cache', compressed)
     _INSTALLED = {'layout': 'v4', 'internal': 'native_SWA256_C1_256_C2_128_SOA_584', 'native_pages': native_policy,
                   'native_decode': 'direct native pages with integer index mapping',
-                  'compressed': 'FP32-stat RMSNorm, RoPE, FP4/E4M3 roundtrip, V4 write',
+                  'compressed': 'C2 native SGLang pool/norm/RoPE/quant with DeepInfer ring and page addressing; C1 separate norm/RoPE/write',
                   'swa_preprocessing': 'pinned SGLang native FP32-register norm/RoPE/quant writer; byte-preserving storage glue',
                   'upstream_sha256': originals, 'status': 'candidate'}
     return _INSTALLED

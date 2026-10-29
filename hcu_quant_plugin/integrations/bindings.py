@@ -1,5 +1,5 @@
 def bind(owner, name, implementation):
-    from hcu_adapter.ops.registry import replace
+    from hcu_adapter.registry import replace
     original = getattr(owner, name, None)
     if original is implementation:
         return original

@@ -36,8 +36,11 @@ class ChannelFP8LinearMethod:
         import torch
         from deepinfer.model_executor.layers.linear import get_fp8_cast_params
         from tile_kernels.quant import per_token_cast
-        from .kernels.grouped_channel_fp8 import channel_gemm
+        from .kernels.grouped_channel_fp8_triton import channel_gemm
 
+        if self.backend == 'deepgemm' and not isinstance(x, torch.Tensor):
+            name = getattr(layer.weight, '_hcu_channel_input_name', type(layer).__name__)
+            raise TypeError(name + ': packed activation is disabled at ChannelFP8LinearMethod.apply')
         if bias is not None:
             raise NotImplementedError('Quantized Linear bias is not supported by the pinned upstream contract')
         if isinstance(x, torch.Tensor) and self.backend == 'triton':
@@ -92,7 +95,7 @@ class ChannelFP8MoEMethod:
 
             native_grouped_gemm(a, weight, scale, output, layout=layout)
         else:
-            from .kernels.grouped_channel_fp8 import channel_gemm
+            from .kernels.grouped_channel_fp8_triton import channel_gemm
 
             channel_gemm(a, weight, scale, output, layout=layout)
 

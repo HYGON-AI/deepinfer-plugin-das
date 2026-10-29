@@ -15,7 +15,7 @@ _INSTALLED = None
 
 
 def _write_report(report):
-    from hcu_adapter.ops.registry import overrides
+    from hcu_adapter.registry import overrides
     report["adapter_overrides"] = overrides()
     template = os.environ.get('HCU_QUANT_REPORT')
     if not template:
@@ -40,7 +40,7 @@ def _bind_model(model, config):
                                 for p in sorted(root.rglob('*.py'))},
               'scope': 'ReplicatedLinear including Q projection weights and routed MoE use channel FP8; Wv uses BF16; original BF16/router/head and Engram policies retained',
               'indexer_quantization': 'Independent of weight loading: upstream Indexer runtime Q/K and index cache remain E2M1 FP4 with packed UE8M0 scales; this matches the supplied SGLang FP8-W8A8-MoE plus FP4-Indexer trace',
-              'activation_contract': ('Linear: per-token FP8/FP32 scale; selected BF16 inputs bypass upstream block32 quantization; block32 inputs are explicitly requantized when supplied'
+              'activation_contract': ('Linear: per-token FP8/FP32 scale; producers supply BF16/FP32; packed activation inputs are rejected'
                                       if config.linear_backend == 'deepgemm' else 'existing block32 FP8 with packed UE8M0'),
               'gemm_math': ('Linear: native deepgemm.fp8_gemm (hipBLASLt), native BF16 output without C; FP32 scratch with C before the final cast; routed MoE backend is recorded separately'
                             if config.linear_backend == 'deepgemm' else 'BF16 dot, FP32 accumulation, FP32 row weight scale after accumulation'),
@@ -93,9 +93,9 @@ def _bind_model(model, config):
 
         report['native_grouped_provider'] = {'python_file': deepgemm.__file__, 'git_hash': git_hash}
         report['activation_contract'] = {
-            'linear': ('per-token FP8/FP32 scales, requantized from block32 when supplied'
+            'linear': ('per-token FP8/FP32 scales from BF16/FP32 producers; packed inputs rejected'
                        if config.linear_backend == 'deepgemm' else 'existing block32 FP8/packed UE8M0'),
-            'moe': 'block32 FP8/packed UE8M0 decoded and requantized to per-token FP8/FP32 scales',
+            'moe': report['moe_activation_contract'],
         }
         report['gemm_math'] = {
             'linear': ('DeepGEMM hipBLASLt FP8: native BF16 D without C, FP32 scratch with C before final rounding'
@@ -121,8 +121,20 @@ def _bind_model(model, config):
 
             report['prefill_policy'] = prepare_normal_prefill(model)
             report['router_bridge'] = prepare_router(model)
+            if config.expert_dispatch_policy == 'sglang_static':
+                from .integrations.expert_dispatch import prepare as prepare_expert_dispatch
+
+                report['expert_dispatch'] = prepare_expert_dispatch(model)
+        if config.compressor_bf16_rounding:
+            from .integrations.compressor_projection import prepare as prepare_compressor_projection
+
+            report['compressor_projection'] = prepare_compressor_projection(model)
+        if config.scale_routed_output:
+            from .integrations.routed_scaling import prepare as prepare_routed_scaling
+
+            report['routed_scaling'] = prepare_routed_scaling(model)
         if config.shared_input_policy == 'sglang_bf16' or config.attention_backend == 'sglang_bf16':
-            from .kernels.sglang_native import prepare as prepare_native_kernels
+            from .kernels.sglang_native_cpp import prepare as prepare_native_kernels
 
             prepare_native_kernels()
         modules = list(model.named_modules())
@@ -141,19 +153,24 @@ def _bind_model(model, config):
             if len(drafts) != 1 or drafts[0].MTP_num_layers != 3 or drafts[0].max_MTP_value != 5:
                 raise RuntimeError('DSpark requires the pinned three-layer, five-proposal draft')
             draft = drafts[0]
+            from .dspark import prepare as prepare_dspark
+
+            draft_contract = prepare_dspark(draft)
             draft_moes = [layer for layer in draft.modules() if isinstance(layer, DeepseekMoE)]
             if len(draft_moes) != 3 or any(
-                    (layer.hidden_size, layer.num_physical_experts, layer.num_physical_topk) != (5120, 128, 3)
+                    layer.hidden_size != 5120 or layer.num_physical_topk != 3
+                    or layer.num_physical_experts < 128 or layer.num_physical_experts % 8
                     for layer in draft_moes):
                 raise RuntimeError('Unsupported DSpark draft expert layout')
             draft_moe_ids = {id(layer) for layer in draft_moes}
             report['dspark'] = {
+                'native_cache_contract': draft_contract,
                 'status': 'candidate', 'draft_layers': 3, 'max_proposals': 5,
                 'target_layer_ids': list(draft.target_layer_ids),
                 'target_decode_backend': 'masked_ll',
                 'draft_decode_backend': config.draft_decode_backend,
-                'draft_experts': 128, 'draft_topk': 3,
-                'buffer_policy': 'One target 384/top6 LL allocation. Masked draft maps 128/top3 expert IDs into the first 16 of each rank\'s 48 slots, pads three inactive routes, and computes only those 16 experts. Contiguous remains an explicit control arm.',
+                'draft_experts': draft_moes[0].num_physical_experts, 'draft_topk': 3,
+                'buffer_policy': 'One target LL allocation. Draft physical expert IDs map into each target rank prefix; inactive routes and expert rows remain masked. Physical capacity includes EPLB replicas.',
             }
         if config.mhc_backend in ('sglang_stats', 'sglang'):
             from .kernels.native_mhc import prepare_model_weight
@@ -206,7 +223,9 @@ def _bind_model(model, config):
             if isinstance(layer, DeepseekMoE):
                 method = ChannelFP8MoEMethod(config.moe_backend)
                 record = method.process_weights_after_loading(layer)
-                references = _refresh_expert_references(layer, moe_indices[id(layer)])
+                from .integrations.eplb import refresh
+
+                references = refresh(layer, moe_indices[id(layer)])
                 report['bound'].append({'module': prefix, 'method': type(method).__name__,
                                             'weights': record, 'eplb_references': references})
                 print(label, prefix, 'MoE', flush=True)
@@ -214,6 +233,7 @@ def _bind_model(model, config):
                 if layer.weight.dtype != torch.float8_e4m3fn:
                     report['excluded'].append({'module': prefix, 'reason': 'official BF16/FP32 policy retained'})
                 else:
+                    layer.weight._hcu_channel_input_name = prefix
                     method = ChannelFP8LinearMethod(config.linear_backend)
                     record = method.process_weights_after_loading(layer)
                     report['bound'].append({'module': prefix, 'method': type(method).__name__, 'weights': record})
@@ -280,29 +300,6 @@ def _bind_model(model, config):
     return model
 
 
-def _refresh_expert_references(layer, global_index):
-    """Release stale EPLB views after replacing storage, with shuffling disabled."""
-    from deepinfer.model_executor import eplb
-    import torch
-
-    manager = eplb.current()
-    if manager is None or global_index >= manager.num_moe_layers:
-        raise RuntimeError('Expected the pinned EPLB layer reference table')
-    balancer, index = manager._layer_refs[global_index]
-    if balancer._rearrangement_interval != 0 or balancer._shuffle_initialized:
-        raise RuntimeError('Cannot replace EPLB storage while rearrangement is active')
-    weights = [layer.gate_up_proj_weight, layer.down_proj_weight]
-    old = balancer._expert_weights[index]
-    record = {'old_weight_shapes': [list(weight.shape) for weight in old[:2]],
-              'old_weight_strides': [list(weight.stride()) for weight in old[:2]],
-              'same_parameter_objects': [old[i] is weights[i] for i in range(2)],
-              'allocated_before_refresh': torch.cuda.memory_allocated()}
-    weights += [weight.sf.mT for weight in weights]
-    balancer._expert_weights[index] = [weight.mT if weight.stride(-1) != 1 else weight for weight in weights]
-    del old
-    record['allocated_after_refresh'] = torch.cuda.memory_allocated()
-    return record
-
 
 def _install(config=None):
     """Install once after adapter bootstrap, before constructing the LLM."""
@@ -321,8 +318,6 @@ def _install(config=None):
     from .methods import ChannelFP8MoEMethod
     import deep_gemm
 
-    if envs.DEEPINFER_EXPERT_REARRANGEMENT_STEP_INTERVAL != 0:
-        raise NotImplementedError('Channel-FP8 EPLB weight/scale migration is not yet qualified; disable rearrangement')
 
     if not hasattr(model_loader, 'load_hf_checkpoint') or not hasattr(ReplicatedLinear, '_flatten_output'):
         raise RuntimeError('Unsupported DeepInfer loading/Linear interface')
@@ -333,6 +328,10 @@ def _install(config=None):
     from .direct_checkpoint import install as install_checkpoint_loader
 
     install_checkpoint_loader(logical_attention=config.attention_backend == 'sglang_bf16')
+    if config.packed_decode_inputs:
+        from .integrations.input_transfer import install as install_input_transfer
+
+        install_input_transfer()
     original_get_model = model_loader.get_model
     original_linear = ReplicatedLinear.apply_weight_fp8
     original_grouped = mlp._grouped_gemm
@@ -345,8 +344,6 @@ def _install(config=None):
         if config.enable_dspark:
             from deepinfer.model_executor.models.mtp import dflash
 
-            if envs.DEEPINFER_ENABLE_MTP_VARLEN:
-                raise NotImplementedError('Initial DSpark qualification requires fixed-length verification')
             if hashlib.sha256(Path(dflash.__file__).read_bytes()).hexdigest() != '12ebfb9c793062844d40e0fab17164d5365d965c318f8b9f0f4adf51b3afb684':
                 raise RuntimeError('DSpark requires the qualified DeepInfer draft source pin')
         if hashlib.sha256(Path(mlp.__file__).read_bytes()).hexdigest() != '2541bcc83b178a9e2f18b387b301d60111d6d603e18e2d31df38196b03d290dd':
@@ -386,6 +383,11 @@ def _install(config=None):
         if shared is not None:
             if not torch.cuda.is_current_stream_capturing():
                 shared.record_stream(current)
+        if config.scale_routed_output:
+            from .kernels.moe_output_emu import merge
+
+            return merge(shared, output, layer._hcu_routed_output_scale)
+        if shared is not None:
             output = output + shared
         return output
 
@@ -409,7 +411,7 @@ def _install(config=None):
 
     def einsum(expr, a, b, d, c=None, recipe=(1, 128, 128), epilogue=None):
         if isinstance(b, tuple) and getattr(b[1], 'hcu_bf16_wv', False):
-            from .kernels.wv_bf16 import wv_einsum
+            from .kernels.wv_bf16_emu import wv_einsum
 
             return wv_einsum(expr, a, b, d, c, recipe, epilogue)
         return original_einsum(expr, a, b, d, c, recipe, epilogue)
@@ -455,7 +457,7 @@ def _install(config=None):
         from .kernels.native_mhc import provider
 
         original_mhc = deep_gemm.mega_mhc
-        if original_mhc.__module__ != 'hcu_adapter.kernels.lightop_ops':
+        if original_mhc.__module__ != 'hcu_adapter.kernels.mhc_lightop':
             raise RuntimeError('SGLang mHC stats requires the qualified LightOp provider')
         replacement = provider(original_mhc, sglang_boundary=config.mhc_backend == 'sglang')
         for module_name, module in list(sys.modules.items()):
@@ -485,7 +487,7 @@ def _install(config=None):
                  'fp8_fp4_paged_mqa_logits', 'fp8_fp4_paged_sparse_mqa_logits')
         providers = {name: getattr(deep_gemm, name) for name in names}
         for name, provider in providers.items():
-            if (provider.__module__ != 'hcu_adapter.kernels.lightop_mqa'
+            if (provider.__module__ != 'hcu_adapter.kernels.mqa_logits_lightop'
                     or 'output_dtype' not in inspect.signature(provider).parameters):
                 raise RuntimeError(f'Indexer FP32 requires the qualified LightOp adapter: {name}')
         for name, provider in providers.items():
@@ -512,9 +514,9 @@ def _install(config=None):
                      'backend_file': deepgemm.__file__, 'counts': usage(),
                      'grouped_counts': grouped_usage(),
                      'counting_scope': 'Python dispatches including loading/warmup; graph replay does not increment Python counters'}
-            optimized = sys.modules.get('hcu_adapter.kernels.lightop_ops')
+            optimized = sys.modules.get('hcu_adapter.kernels.lightop_usage')
             value['lightop_counts'] = {} if optimized is None else optimized.usage()
-            attention = sys.modules.get('hcu_adapter.kernels.native_flashmla')
+            attention = sys.modules.get('hcu_adapter.kernels.mla_attention_dtk')
             value['flashmla_counts'] = {} if attention is None else attention.usage()
             decode = sys.modules.get('hcu_quant_plugin.kernels.masked_decode')
             value['masked_decode_counts'] = {} if decode is None else decode.usage()

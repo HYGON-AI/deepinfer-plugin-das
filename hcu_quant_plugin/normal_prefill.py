@@ -41,4 +41,8 @@ def forward(layer, hidden_bf16, metadata):
                     layer.down_proj_weight, layer.swiglu_clamp_value,
                     layer.ep_buffer.vendor, layer._eplb_layer().expert_count)
     shared = layer.shared_forward(hidden_bf16)
+    if hasattr(layer, '_hcu_routed_output_scale'):
+        from .kernels.moe_output_emu import merge
+
+        return merge(shared, output, layer._hcu_routed_output_scale)
     return output if shared is None else shared + output

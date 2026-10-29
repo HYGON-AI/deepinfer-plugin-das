@@ -6,20 +6,9 @@ Compressed KV fake-FP4 is a runtime latent policy, not checkpoint quantization.
 import torch
 from .tensor_contract import version
 import triton
-import triton.language as tl
+from .sglang_kv_transform_triton import _rmsnorm_fp32_kernel
 FP4_MAX = 6.0
 FP8_MAX = 448.0
-
-
-@triton.jit
-def _rmsnorm_fp32_kernel(X, W, Y, D: tl.constexpr, EPS: tl.constexpr, B: tl.constexpr):
-    row = tl.program_id(0)
-    col = tl.arange(0, B)
-    x = tl.load(X + row * D + col, col < D, 0).to(tl.float32)
-    weight = tl.load(W + col, col < D, 0).to(tl.float32)
-    inv_rms = tl.rsqrt(tl.sum(x * x, axis=0) / D + EPS)
-    normalized = x * inv_rms
-    tl.store(Y + row * D + col, normalized * weight, col < D)
 
 
 def rmsnorm_fp32(x: torch.Tensor, weight: torch.Tensor, eps: float) -> torch.Tensor:
@@ -77,7 +66,7 @@ def compressed_values(x, weight, eps, cache, positions):
     entry = _ROPE.get((cache.device, cache.data_ptr()))
     if entry is None or entry[1] != version(cache):
         raise RuntimeError('Prepare rotary table before compressed KV capture')
-    from .sglang_native import prepare
+    from .sglang_native_cpp import prepare
 
     freqs = entry[2][positions].contiguous()
     value = torch.empty_like(normed)

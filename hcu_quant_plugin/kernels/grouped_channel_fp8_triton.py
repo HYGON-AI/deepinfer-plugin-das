@@ -9,7 +9,7 @@ import torch
 import triton
 import triton.language as tl
 
-from hcu_adapter.kernels.grouped_gemm import _e4m3, _ue8m0, group_ranges
+from hcu_adapter.kernels.grouped_gemm_triton import _e4m3, _ue8m0, group_ranges
 
 
 @triton.jit

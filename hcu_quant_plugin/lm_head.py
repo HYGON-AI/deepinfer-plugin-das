@@ -9,7 +9,7 @@ def install():
     global _INSTALLED
     if not _INSTALLED:
         from deepinfer.model_executor.layers import sampler_utils
-        from .kernels.sglang_lm_head import logits
+        from .kernels.sglang_lm_head_emu import logits
 
         original = sampler_utils.get_logits
         for name, module in list(sys.modules.items()):
