@@ -1,5 +1,5 @@
 from .bindings import bind
-from ..kernels import sglang_indexer_quant as ops
+from ..kernels import sglang_indexer_quant_triton as ops
 
 def install():
     from hcu_adapter.kernels import fused_transform

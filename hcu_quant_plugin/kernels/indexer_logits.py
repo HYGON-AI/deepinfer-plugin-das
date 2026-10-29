@@ -4,7 +4,7 @@ import functools
 
 import torch
 import triton
-import triton.language as tl
+from .indexer_logits_triton import _block_max
 
 _COUNTS = {}
 
@@ -93,29 +93,6 @@ def _dense_fp32_provider(provider):
     return forward
 
 
-@triton.jit
-def _block_max(X, Length, Out, Counts, WIDTH: tl.constexpr, XS: tl.constexpr,
-               BLOCK_SIZE: tl.constexpr, BLOCKS: tl.constexpr,
-               STRIDE: tl.constexpr, TILE: tl.constexpr):
-    row = tl.program_id(0).to(tl.int64)
-    block = tl.program_id(1) * TILE + tl.arange(0, TILE)
-    col = block[:, None] * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)[None, :]
-    length = tl.load(Length + row)
-    x = tl.load(X + row * XS + col,
-                (col < WIDTH) & (col < length), other=-float('inf'))
-    scores = tl.max(x, 1)
-    # Explicitly retain NaN propagation from torch.amax, including masked
-    # padding semantics; downstream DeepSelect must still detect bad values.
-    scores = tl.where(tl.sum((x != x).to(tl.int32), 1) > 0, float('nan'), scores)
-    scores = tl.minimum(scores, 3.4028234663852886e38, propagate_nan=tl.PropagateNan.ALL)
-    count = tl.minimum((length + BLOCK_SIZE - 1) // BLOCK_SIZE, BLOCKS)
-    scores = tl.where((count > 0) & (block == count - 1), float('inf'), scores)
-    tl.store(Out + row * STRIDE + block,
-             tl.where(block < BLOCKS, scores, -float('inf')), block < STRIDE)
-    if tl.program_id(1) == 0:
-        tl.store(Counts + row, count)
-
-
 def candidate_block_max_fp32(logits, valid_lens, block_size):
     """FP32 block maxima, newest block forced in, matching SGLang selection."""
     if (logits.ndim != 2 or logits.dtype != torch.float32 or logits.stride(-1) != 1
@@ -140,8 +117,8 @@ def candidate_block_max_fp32(logits, valid_lens, block_size):
 def _paged_fp32_provider(provider, sparse_decode):
     @functools.wraps(provider)
     def forward(q, cache, weights, *args, **kwargs):
-        from .native_pages import indexer_view
-        from hcu_adapter.kernels.packed_indexer import paged_dense
+        from .native_pages_triton import indexer_view
+        from hcu_adapter.kernels.packed_indexer_triton import paged_dense
 
         if provider.__name__ == 'fp8_fp4_paged_mqa_logits':
             lens, table, schedule, width = args

@@ -10,7 +10,7 @@ git diff --check
 git diff --cached --check
 ```
 
-L0 仅用标准库，检查 Python AST、JSON 解析、Markdown 本仓相对文件链接、文档行尾空白以及 vendored native 源码清单的文件指纹。不会 import Torch、plugin 或 adapter，不访问 GPU，不执行模型。
+L0 仅用标准库，检查 Python AST、JSON 解析、Markdown 本仓相对文件链接、文档行尾空白以及 vendored native 源码清单的文件指纹；同时检查kernels不导入框架/安装绑定，以及Triton JIT实现使用 `_triton` 模块名称。不会 import Torch、plugin 或 adapter，不访问 GPU，不执行模型。
 
 当前未启用 Ruff、Black 或 import 排序检查；代码约定靠评审执行，不能把本 L0 称为完整风格检查。
 
@@ -21,3 +21,7 @@ L0 仅用标准库，检查 Python AST、JSON 解析、Markdown 本仓相对文�
 运行时检查的层次见[验证规范](validation.md)。参考方法库的工具测试、网页构建和 Skill 校验只适用于其相应资源，本仓未分发这些资源，不照搬为不存在的 CI 命令。本仓按用户要求默认执行 lint，不新增单测。
 
 L0 还检查 `kernels/` 不导入 DeepInfer/SGLang/vLLM 或 integration、无安装入口；其余检查保持既有命令。此次只跑 lint，Graph、精度及性能回归由配套节点验证记录承担。
+
+L0 还核对 kernel 档位后缀、裸名门面/机制清单，并拒绝集成层或裸名入口中的矩阵乘、
+`mm/einsum/cumsum/cummax/rsqrt/softmax/sigmoid/square/mean/sum` 数值调用。
+这不是完整类型分析；新增计算形式仍需人工检查，不能通过改名为“门面”绕过分层。

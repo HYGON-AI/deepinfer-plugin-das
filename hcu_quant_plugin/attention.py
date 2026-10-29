@@ -28,7 +28,7 @@ def prepare(layer):
 
 def install():
     from deepinfer.model_executor.layers import attention_backend as backend
-    from deepinfer.model_executor.models.v4_modules.attn import V4AttentionBase
+    from deepinfer.model_executor.models.v4_modules.attn import V4Attention, V4AttentionBase
     from .kernels import sglang_attention as ops
 
     if hashlib.sha256(Path(backend.__file__).read_bytes()).hexdigest() != '0ad1c371863524dacf199e2e8be25b02033221c3c85c9922d39d9696c6a247d3':
@@ -36,6 +36,13 @@ def install():
     original_prefill = backend.prefill_attn_varlen_sparse
     original_decode = backend.decode_mla_mqa_sparse
     original_wv = V4AttentionBase._wv_and_o_proj
+    original_kwargs = V4AttentionBase._fused_norm_rope_cast_kwargs
+
+    def fused_kwargs(layer, positions):
+        args = original_kwargs(layer, positions)
+        if args is not None and getattr(layer, '_hcu_sglang_attention', False):
+            args['decode_swa_latest_first'] = isinstance(layer, V4Attention) and layer.use_swa
+        return args
 
     def prefill(query, kv_a_with_mqa, index_topk, softmax_scale, attn_sink=None,
                 index_length=None, fused_norm_rope_cast_kwargs=None):
@@ -79,4 +86,8 @@ def install():
     bind(backend, 'prefill_attn_varlen_sparse', prefill)
     bind(backend, 'decode_mla_mqa_sparse', decode)
     bind(V4AttentionBase, '_wv_and_o_proj', wv)
+    bind(V4AttentionBase, '_fused_norm_rope_cast_kwargs', fused_kwargs)
+    from .integrations.prefill_indices import install as install_prefill_indices
+
+    install_prefill_indices()
     return {'backend_source_sha256': hashlib.sha256(Path(backend.__file__).read_bytes()).hexdigest()}

@@ -2,7 +2,7 @@ from .bindings import bind
 from ..kernels import decode_movement as ops
 
 def install():
-    from hcu_adapter.kernels import compress, fused_transform
+    from hcu_adapter.kernels import compress_emu as compress, fused_transform
 
     if ops._ORIGINAL_COMPRESS is None:
         ops._ORIGINAL_COMPRESS = compress.compress_decode

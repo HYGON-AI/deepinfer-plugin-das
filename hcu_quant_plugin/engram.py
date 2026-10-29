@@ -12,7 +12,7 @@ def install():
         return _REPORT
     import deep_ep
     from deepinfer.model_executor.models.deepseek import DeepseekModel
-    from .kernels.engram_fetch import fetch
+    from .integrations.engram_fetch import fetch
 
     cls = deep_ep.EngramBuffer
     digest = hashlib.sha256(inspect.getsource(cls.fetch).strip().encode()).hexdigest()
@@ -40,8 +40,8 @@ def install():
     bind(DeepseekModel, 'forward', forward)
     _REPORT = {'original_fetch_sha256': digest,
                'binding': cls.__module__ + '.' + cls.__name__ + '.fetch',
-               'provider': 'hcu_quant_plugin.kernels.engram_fetch.fetch',
-               'lookup': 'masked owned-row byte loads; fused packed-scale lookup',
+               'provider': 'hcu_quant_plugin.integrations.engram_fetch.fetch',
+               'lookup': 'masked owned-row byte loads; fetched FP8 embedding plus indexed scales restored to BF16 before projection',
                'transport': 'phase-specific capacity uint8 MAX reduce-scatter and query all-gather',
                'capacity': 'prefill configured maximum; decode common max_num_decoding_tokens on every rank',
                'status': 'candidate; full-model and Graph regression required'}

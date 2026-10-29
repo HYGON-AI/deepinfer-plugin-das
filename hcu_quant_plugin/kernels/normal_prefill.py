@@ -4,6 +4,8 @@ The explicit prefill path reuses the already allocated normal DeepEP buffer.
 It does not use the masked low-latency buffer or capture a normal dispatch.
 """
 import torch
+import triton
+from .normal_prefill_triton import _count_experts
 
 from .native_channel_fp8 import token_quantize
 
@@ -72,7 +74,7 @@ def routed(x, indices, weights, gate_weight, down_weight, limit, buffer, expert_
         raise ValueError('Normal dispatch requires raw BF16 activations')
     indices = indices.to(torch.int64).contiguous()
     weights = weights.contiguous()
-    q, scale = token_quantize(x)
+    q, scale = token_quantize(x, caller="normal_prefill.routed")
     experts = gate_weight.shape[0] * buffer.group.size()
     per_rank, per_rdma, per_expert, rank_mask, event = buffer.get_dispatch_layout(
         indices, experts, async_finish=False)
@@ -84,10 +86,10 @@ def routed(x, indices, weights, gate_weight, down_weight, limit, buffer, expert_
     _COUNTS['dispatch'] += 1
     # Padded dispatch counts cannot be used as actual load-balancing counts.
     local = gate_weight.shape[0]
-    ids = torch.where((recv_ids >= 0) & (recv_ids < local), recv_ids, local).flatten()
-    actual = torch.zeros(local + 1, dtype=expert_count.dtype, device=recv_ids.device)
-    actual.scatter_add_(0, ids, torch.ones_like(ids, dtype=actual.dtype))
-    expert_count.add_(actual[:-1])
+    if recv_ids.numel():
+        _count_experts[(triton.cdiv(recv_ids.numel(), 256),)](
+            recv_ids, expert_count, recv_ids.numel(), recv_ids.shape[1],
+            *recv_ids.stride(), local, triton.next_power_of_2(local + 1), 256)
     output = expert_core(*recv, recv_ids, recv_weights, counts, gate_weight, down_weight, limit)
     combined, _, event = buffer.combine(output, handle, async_finish=False)
     _COUNTS['combine'] += 1

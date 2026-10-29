@@ -3,7 +3,7 @@ import torch
 
 
 def activate(gate_up, limit):
-    from .sglang_native import prepare
+    from .sglang_native_cpp import prepare
 
     if (gate_up.dtype != torch.bfloat16 or gate_up.ndim != 2
             or gate_up.shape[1] % 2 or gate_up.stride(1) != 1 or limit != 10.0):

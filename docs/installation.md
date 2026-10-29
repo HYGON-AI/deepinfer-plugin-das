@@ -2,12 +2,12 @@
 
 本文用于在已有合格 HCU 环境中接入本插件。当前没有 pyproject/wheel 或 SGLang 风格 entry point，使用源码路径和显式启动器；不要直接执行 `pip install -e .` 或设置 `SGLANG_PLUGINS` 期待生效。
 
-## 依赖与历史基线
+## 依赖与验证状态
 
-| 项目 | v47 已记录基线 |
+| 项目 | 配套版本 / 状态 |
 |---|---|
 | DeepInfer | 774ce244b87cc0eb8d4b94ab9f5de2ab22049f01 |
-| adapter | native-extended-v15 冻结快照；不是任意最新 HEAD |
+| adapter | `d1bbc3cc487fd549de6ae6842b696be45223a847`；当前源码的配套版本，本地 lint 通过，最终组合 GPU 回归待执行 |
 | Python / Torch | Python3.12、DTK HIP Torch2.11 环境 |
 | DeepGEMM / LightOp / FlashMLA | c9ec7b8 / b2f8c9d / 1287a01 配套构建 |
 | AITER mHC | 已验证 code-object-v5 构建 |
@@ -18,7 +18,22 @@
 
 ## 当前共用 adapter 依赖
 
-当前分支需要包含 DeepInfer bridge、`hcu_adapter.kernels` 与 `hcu_adapter.ops.registry.replace` 的 adapter-das 配套版本。上表是历史实验基线；新目录组合尚待节点回归。旧独立 adapter 的顶层 `kernels`/`_adapters` 导入不再支持，不可混搭。
+当前源码使用 adapter `d1bbc3cc487fd549de6ae6842b696be45223a847`，基于上游
+`2f4df1a` 加目录规范化。它直接使用公共 registry、`index_ops_emu`、
+`mla_attention_dtk` 等模块，不能搭配缺少这些接口的 `d636aab` 或旧 adapter。
+
+冻结 v75 使用 adapter `341c60b` 与整理前的 plugin 快照：CP8EP8、DP8EP8 的普通配置及
+变长 DSpark＋EPLB 四组均为 109/112，112 条最终答案与两份 SGLang 参考一致，
+20 份实际重排映射与参考一致。接受率专项为 5691/8050（70.6957%），SGLang 为
+70.6635%；专项仍有 24/128 条完整 token 序列分叉。v75 最终性能采集未完成。
+
+当前源码又抽取了数值实现、补齐检查和文档，尚未做这次最终组合的 GPU 回归。
+上述 v75 结果只属于冻结快照，不能自动晋级当前提交。迁移清单见
+[本轮整理记录](history/2026-10-29-component-normalization.md)。
+
+上一套已验收组合为 adapter `b603dbc` 与冻结的 plugin-v73，完成了 CP8EP8、DP8EP8 的112题及16次重复请求回归，覆盖普通配置和变长DSpark/EPLB组合；四组均为109/112，最终答案逐题与SGLang参考一致。重复请求的最终答案一致不代表完整token序列一致，剩余token分叉仍在归因。
+
+同一v73组合已分别采集prefill和decode八卡CPU调用栈prof，并完成关闭变长验证/EPLB时的匹配负载性能对照；该性能结论不外推到开启两项功能的配置或当前整理后的组合。v73保留133个plugin文件、199个adapter文件的冻结快照和运行清单；当前本地源码已发生上述迁移。详细版本、负载、剩余差异及证据见[迁移与功能记录](history/2026-10-28-upstream-features.md)。旧独立adapter的顶层 `kernels`/`_adapters` 导入不再支持，不可混搭。
 
 ## 运行环境准备
 
@@ -37,7 +52,7 @@ export HCU_ADAPTER_DUMP="$ARTIFACTS/providers-{pid}.json"
 export HCU_QUANT_CONTEXT="$(python3 -c 'import json; from hcu_quant_plugin.config import ChannelFP8Config; print(json.dumps(ChannelFP8Config.sglang_aligned().to_dict()))')"
 ```
 
-另外按 [配置说明](configuration.md) 设置已核验 loader 的 `HCU_QUANT_LOADER_SHA256`、adapter 原生路径开关、NEXTN0、bounded replay 与 AITER 参数。合格 AITER 构建的目录不能用空的新缓存目录代替。不要重新安装共享依赖来掩盖源码/模块来源冲突。
+另外按 [配置说明](configuration.md) 设置已核验 loader 的 `HCU_QUANT_LOADER_SHA256`、adapter 原生路径开关、NEXTN0或DSpark NEXTN5、bounded replay 与 AITER 参数。合格 AITER 构建的目录不能用空的新缓存目录代替。不要重新安装共享依赖来掩盖源码/模块来源冲突。
 
 ## 启动器装配片段
 
@@ -60,4 +75,4 @@ CP spawn 子进程需要在入口顶层重新注册 plugin hook；adapter 的继
 
 核对同一进程的 interpreter、`deepinfer.__file__`、`hcu_quant_plugin.__file__`、adapter/vendor 路径。加载日志应有 `HCU_QUANT_INSTALLED`，报告应记录完成的 checkpoint_loading、实际 bound 模块及 backend。仅有环境变量或安装日志不足以说明 Graph replay 和精度通过。
 
-报告所在目录须可写。adapter 启动快照早于 plugin 安装；plugin 报告的 `adapter_overrides` 记录报告生成时的覆盖，或在安装后读取 `hcu_adapter.ops.registry.dump()`。模型实例内状态仍以 plugin 报告为准。源码 pin 不匹配时先定位版本差异。停用与回退见 [排障](troubleshooting.md)。
+报告所在目录须可写。adapter 启动快照早于 plugin 安装；plugin 报告的 `adapter_overrides` 记录报告生成时的覆盖，或在安装后读取 `hcu_adapter.registry.dump()`。模型实例内状态仍以 plugin 报告为准。源码 pin 不匹配时先定位版本差异。停用与回退见 [排障](troubleshooting.md)。

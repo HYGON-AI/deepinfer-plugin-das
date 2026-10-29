@@ -19,7 +19,7 @@ SGLang 已有某能力不等于 DeepInfer 已有，不能仅据此把实现全�
 
 一个目标的最终提供者应明确，多个包装层须记录顺序；重复安装要幂等或明确拒绝冲突。配置变化通过新进程生效，不在已 capture 的进程中切换 provider。
 
-当前集成包含多处 rebind，adapter registry 尚不能完整反映 plugin 替换；需同时查 plugin 加载报告、实际函数对象及 prof。统一 registry、target 冲突检测、快关覆盖仍待接入，不能仅依据 adapter dump 判定当前 active。
+模块和类的 rebind 通过 integrations.bindings.bind 登记到共用 adapter 的 replace API，保存原提供者并检测 target 所有者冲突。模型实例的权重、缓存与方法准备继续记入 plugin 加载报告；判断实际路径需同时核对安装后的 registry overrides、模型报告和 prof，不能使用 plugin 安装前的 adapter dump 代替最终状态。
 
 ## 分层和配置
 

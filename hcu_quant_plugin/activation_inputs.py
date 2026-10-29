@@ -31,6 +31,7 @@ def usage():
 def prepare(model):
     from deepinfer.model_executor.models.v4_modules import attn, hc
     from deepinfer.model_executor.layers.layernorm import RMSNorm
+    from deepinfer.model_executor.models.mtp.dflash import DFlash
 
     expected = {
         'attn': 'cb228c8fd4c76200e2ec266c51872107cfe7b384fdc88458b3d1c0ff101f3116',
@@ -42,6 +43,11 @@ def prepare(model):
         raise RuntimeError('Raw attention inputs require the qualified upstream producer sources')
     changes, guards = [], []
     for name, layer in model.named_modules():
+        if isinstance(layer, DFlash):
+            if not isinstance(layer.projection_norm, RMSNorm):
+                raise TypeError('Unsupported DSpark feature norm: ' + name)
+            changes.append((name + '.projection_norm.use_fp8', layer.projection_norm, 'use_fp8', False))
+            guards.append((name + '.main_kv_proj', layer.main_kv_proj))
         norm = getattr(layer, 'attn_layernorm', None)
         if norm is not None:
             if not isinstance(norm, RMSNorm):

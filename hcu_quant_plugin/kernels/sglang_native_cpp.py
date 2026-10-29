@@ -37,7 +37,10 @@ def prepare():
         f'#include "{root / "main_norm_rope.cuh"}"',
         f'#include "{root / "silu_and_mul_masked_post_quant.cuh"}"',
         f'#include "{root / "rope_fp4.cuh"}"',
+        f'#include "{root / "c2_owned.cuh"}"',
         'using namespace sglang;',
+        'TVM_FFI_DLL_EXPORT_TYPED_FUNC(c2_prefill, (owned_c2_prefill));',
+        'TVM_FFI_DLL_EXPORT_TYPED_FUNC(c2_decode, (owned_c2_decode));',
         'TVM_FFI_DLL_EXPORT_TYPED_FUNC(compressed_rope, (compressed_rope_fp4));',
 
         'TVM_FFI_DLL_EXPORT_TYPED_FUNC(swa, (FusedKNormRopeFlashMLAKernel<bf16_t, 512, 64, 1, deepseek_v4::KVLayout::V4, false>::forward));',

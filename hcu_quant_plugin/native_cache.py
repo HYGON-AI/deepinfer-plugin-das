@@ -12,7 +12,7 @@ def install():
         return _REPORT
     from deepinfer.worker import cache_engine as ce
     from deepinfer.config import CacheConfig
-    from .kernels.native_pages import copy_state_ring
+    from .kernels.native_pages_triton import copy_state_ring
 
     original_config = CacheConfig.__init__
     original_state = ce.StateBlock.__init__

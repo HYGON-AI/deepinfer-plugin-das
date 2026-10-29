@@ -9,7 +9,7 @@ def install():
     if ops._ORIGINAL is not None:
         return
     ops._ORIGINAL = interface.topk
-    if ops._ORIGINAL.__module__ != 'hcu_adapter.kernels.lightop_ops':
+    if ops._ORIGINAL.__module__ != 'hcu_adapter.kernels.deepselect_lightop':
         raise RuntimeError('Top-k bridge requires the qualified LightOp provider')
     for name, module in list(sys.modules.items()):
         if name.startswith(('deepinfer.', 'deep_select')) and getattr(module, 'topk', None) is ops._ORIGINAL:

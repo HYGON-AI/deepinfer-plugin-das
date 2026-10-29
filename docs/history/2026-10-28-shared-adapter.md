@@ -23,3 +23,7 @@ plugin 基线为 `cc1cf62e58b2b2dac1ba2966fbab5a820373484e`，候选分支 `code
 ## 成对切换
 
 按 [安装手册](../installation.md) 设置新 adapter/plugin 路径、`HCU_ADAPTER_HOST=deepinfer`，迁移旧 adapter 的 `runtime` 到 `hosts.deepinfer`。不要同时加载旧 adapter。回退时恢复两者原路径和配置并重启 worker。若主对话增加模块/类覆盖，应接入 `integrations.bindings.bind`，框架 metadata 不再放回 kernels。
+
+## 后续组合验证
+
+DSpark增量已合入v53；c2f659f加配置注册修复与此plugin通过CP8EP8、DP8EP8整套112题及16重复请求，随机采样回退也通过。首次配置注册失败与完整指标见[DSpark记录](2026-10-28-dspark.md)。以上保留初次迁移时的验证边界，后续结果以该记录为准。

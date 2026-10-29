@@ -22,3 +22,6 @@
 参考库是方法与工具仓，本仓是 DeepInfer 运行时仓，因此使用实际 worker hook 和源码路径接入，不复制 SGLang 插件发现 API、业务包禁止规则或工具/Skill 命令。参考的运行时目录是提案；本仓的当前目录、目标分层及未完成拆分在[目录规范](directories.md)分别说明。
 
 参考库的测试建议按任务采用；本仓遵循用户约束，默认只执行项目 lint，不自行新增单测。命名和缩进等本仓补充规则见[代码约定](code-style.md)。这些文档规则不表示现有运行时代码已经逐项完成整改。
+
+
+EPLB静态副本策略参照固定 `bdb08e8` 的 `srt/eplb/expert_location.py`（`compute_logical_to_rank_dispatch_physical_map`、nearest优先级及公平随机分配）和 `srt/arg_groups/parallel_hook.py`（DeepEP下默认static）。本仓以物理到逻辑布局重建升序副本候选，计算主模型与草稿各布局组的静态映射；未复制SGLang运行时配置或依赖其宿主对象。实现与原参考函数的对拍结果记录在阶段历史中。
