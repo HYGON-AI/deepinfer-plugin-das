@@ -8,8 +8,8 @@ import triton
 import triton.language as tl
 
 
-@triton.jit
-def _count_experts(Ids, Count, N: tl.constexpr, K: tl.constexpr,
+@triton.jit(do_not_specialize=['N'])
+def _count_experts(Ids, Count, N, K: tl.constexpr,
                    S0: tl.constexpr, S1: tl.constexpr, E: tl.constexpr,
                    BINS: tl.constexpr, B: tl.constexpr):
     offset = tl.program_id(0) * B + tl.arange(0, B)

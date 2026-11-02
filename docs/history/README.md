@@ -4,6 +4,7 @@
 
 | 记录 | 内容 |
 |---|---|
+| [2026-11-01 动态专家计数](2026-11-01-dynamic-expert-count.md) | Normal prefill 接收长度特化的候选修复与验证范围 |
 | [2026-10-28 DSpark](2026-10-28-dspark.md) | 缓存、bounded replay、greedy/generic Graph与完整精度/接受率/性能 |
 | [v47 实现说明](v47-implementation-notes.md) | 保留原 README 中的阶段接入、候选路径和历史说明 |
 | [2026-10-27 v47 验证](2026-10-27-v47-validation.md) | 固定 CP/DP 精度、decode 性能、已执行与未执行范围 |
@@ -20,3 +21,5 @@
 - [新版 adapter、DSpark 变长与 EPLB](2026-10-28-upstream-features.md)
 
 - [组件归档与本地结构验证（2026-10-29）](2026-10-29-component-normalization.md)
+
+- [2026-11-01 Vision policy candidate](2026-11-01-vision-policy.md)

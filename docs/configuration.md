@@ -127,8 +127,42 @@ v73 的完整题集、变长验证、EPLB 和主/草稿 Graph 已复验。匹配
 
 ### EPLB 副本选择
 
+Normal prefill 的专家计数将实际接收长度作为运行时标量，不按该整数值生成
+Triton 特化变体；调用和计数语义不变，也不增加配置项。该候选的整模型与性能
+验收状态见[动态专家计数记录](history/2026-11-01-dynamic-expert-count.md)。
+
 `expert_dispatch_policy` 默认为 `deepinfer`，保留上游按rank和token行选择副本；`sglang_aligned()` 选择 `sglang_static`，对齐固定SGLang参考在DeepEP＋EPLB下的 `static/nearest` 默认策略。逻辑top-k和权重不变；优先本GPU副本，其次能缩小候选集的同节点副本，其余源rank以seed42均衡分配到候选副本。该策略保留冗余副本，区别于诊断中固定首副本。
 
 主模型和草稿按各自EPLB布局组构建映射，加载时准备，实际权重shuffle完成后原地刷新。映射和计数张量地址在Graph捕获后保持稳定，热路径仍使用既有融合路由kernel，不增加CPU同步。宿主连接位于 `integrations/expert_dispatch.py`，静态表计算位于 `kernels/expert_dispatch_emu.py`，通过统一绑定注册器包装实际shuffle。支持均匀、连续排列的固定节点拓扑；不实现SGLang弹性EP。配置必须与现有SGLang prefill及FP32 Indexer/router组合使用，缺少已准备的层映射时报错。
 
 v73 已完成静态表与变化输入 Graph 验证，以及 CP8EP8/DP8EP8 基线和变长验证＋EPLB 四组整模型回归；每组 109/112，112 个原题答案与 SGLang 参考一致，重复答案 16/16 一致。实际重排后的 20 份主/草稿映射表与固定 SGLang 原函数逐位一致。完整 token 序列仍有差异；独立性能负载关闭了变长验证和 EPLB，不作为功能组合的性能验收。详见[阶段记录](history/2026-10-28-upstream-features.md)。
+
+## Vision numerical policy
+
+`vision_policy="existing"` preserves the current DeepInfer vision path by default.
+The explicit `"sglang_bf16"` candidate pins the DeepInfer ViT source and changes only
+its private linear, norm, SwiGLU and rotary aliases, plus CPU construction of the
+2D RoPE table and the first projector GEMM input layout. Text attention/norm/GEMM bindings are unchanged. Install after the
+adapter and before constructing any vision model; switching policy requires a
+new worker. For the paired candidate select adapter
+`flash_attn.cute.interface._flash_attn_fwd=triton` separately. Six-image component comparisons, packed/order variants and changed-pixel Graph
+replays passed. The paired DP8/EP8 image-text smoke has 192/192 correct replies
+per runtime with identical complete token sequences. The extended controlled
+28-question suite passes DP8/EP8 448/448 and CP8/EP8 56/56, matching SGLang DP8/EP8
+448/448 in complete tokens and expanded prompt lengths. Broad VQA/OCR and
+distributed encoder/P-D remain unqualified; these settings do not inherit text
+acceptance. Details are in the [vision record](history/2026-11-01-vision-policy.md).
+With varlen and frequent EPLB enabled together, semantic answers still pass,
+but `Yes`/`yes` first-token differences remain; complete-token equality is not
+qualified for that combination.
+Expert placement can change BF16 partial-sum grouping before DeepEP combine.
+The controlled first-layer diagnostic verifies identical logical weights and
+expert GEMM outputs and exactly reconstructs the resulting layout-dependent
+rounding. See the vision record for the measured scope; enabling EPLB does not
+promise full-token identity with a different physical expert layout.
+The controlled whole-forward intervention restores the complete baseline logits
+by replacing only routed outputs. A separate all-layer audit verifies unchanged
+logical expert weight/scale bytes and stable physical storage across actual
+main/draft rearrangements. These diagnostics do not change the runtime policy
+or establish an exclusive cause for every general-suite token difference.
+Restore `existing` and the adapter `torch` provider for the baseline.

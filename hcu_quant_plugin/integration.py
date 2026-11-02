@@ -328,6 +328,10 @@ def _install(config=None):
     from .direct_checkpoint import install as install_checkpoint_loader
 
     install_checkpoint_loader(logical_attention=config.attention_backend == 'sglang_bf16')
+    if config.vision_policy == 'sglang_bf16':
+        from .integrations.vision_policy import install as install_vision_policy
+
+        install_vision_policy()
     if config.packed_decode_inputs:
         from .integrations.input_transfer import install as install_input_transfer
 
