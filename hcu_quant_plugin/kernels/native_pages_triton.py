@@ -86,8 +86,8 @@ def indexer_view(cache, table):
     return view, out
 
 
-@triton.jit
-def _store_index(Q, SF, Slots, Cache, N: tl.constexpr, QS: tl.constexpr,
+@triton.jit(do_not_specialize=['N'])
+def _store_index(Q, SF, Slots, Cache, N, QS: tl.constexpr,
                  SS: tl.constexpr, S: tl.constexpr, PS: tl.constexpr,
                  CAP: tl.constexpr):
     row = tl.program_id(0).to(tl.int64)
@@ -111,8 +111,8 @@ def store_index(q, sf, cache, slots):
                                     cache.shape[0] * cache.shape[1], num_warps=4)
 
 
-@triton.jit
-def _load_index(Cache, Seg, Q, SF, S: tl.constexpr, PS: tl.constexpr, TOTAL: tl.constexpr):
+@triton.jit(do_not_specialize=['TOTAL'])
+def _load_index(Cache, Seg, Q, SF, S: tl.constexpr, PS: tl.constexpr, TOTAL):
     seg = tl.program_id(0)
     i = tl.program_id(1)
     block = tl.load(Seg + seg * 4).to(tl.int64)

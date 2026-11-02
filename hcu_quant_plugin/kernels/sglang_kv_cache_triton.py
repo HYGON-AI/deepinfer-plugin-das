@@ -9,8 +9,8 @@ import triton
 import triton.language as tl
 
 
-@triton.jit
-def _store(data, rope, scale, slots, cache, N: tl.constexpr, P: tl.constexpr,
+@triton.jit(do_not_specialize=['N'])
+def _store(data, rope, scale, slots, cache, N, P: tl.constexpr,
            S: tl.constexpr, PS: tl.constexpr, DS: tl.constexpr,
            RS: tl.constexpr, SS: tl.constexpr, LS: tl.constexpr,
            PAGE: tl.constexpr, PAGE_BYTES: tl.constexpr):
@@ -33,9 +33,9 @@ def _store(data, rope, scale, slots, cache, N: tl.constexpr, P: tl.constexpr,
     tl.store(cache+scale_base+s, v, valid)
 
 
-@triton.jit
+@triton.jit(do_not_specialize=['TOTAL'])
 def _load_segments(cache, segments, out, P: tl.constexpr, S: tl.constexpr,
-                   PS: tl.constexpr, TOTAL: tl.constexpr, PAGE: tl.constexpr, PAGE_BYTES: tl.constexpr):
+                   PS: tl.constexpr, TOTAL, PAGE: tl.constexpr, PAGE_BYTES: tl.constexpr):
     seg = tl.program_id(0)
     row = tl.program_id(1)
     block = tl.load(segments+seg*4).to(tl.int64)

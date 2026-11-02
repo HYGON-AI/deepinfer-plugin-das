@@ -38,10 +38,14 @@ def _install(config=None):
     from hcu_quant_plugin.direct_checkpoint import install as install_checkpoint_loader
 
     install_checkpoint_loader(logical_attention=config.attention_backend == 'sglang_bf16')
-    if config.vision_policy == 'sglang_bf16':
+    if config.eplb_stage_maps:
+        from hcu_quant_plugin.integrations.eplb_transfer import install as install_eplb_transfer
+
+        install_eplb_transfer()
+    if config.vision_policy in ('sglang_bf16', 'sglang_bf16_fused'):
         from hcu_quant_plugin.integrations.vision_policy import install as install_vision_policy
 
-        install_vision_policy()
+        install_vision_policy(fused_rope=config.vision_policy == 'sglang_bf16_fused')
     if config.packed_decode_inputs:
         from hcu_quant_plugin.integrations.input_transfer import install as install_input_transfer
 
