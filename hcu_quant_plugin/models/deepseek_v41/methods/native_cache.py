@@ -1,7 +1,7 @@
 """Native page layout inside DeepInfer-owned blocks, without a second pool."""
 
 import math
-from .integrations.bindings import bind
+from hcu_quant_plugin.integrations.bindings import bind
 
 _REPORT = None
 
@@ -12,7 +12,7 @@ def install():
         return _REPORT
     from deepinfer.worker import cache_engine as ce
     from deepinfer.config import CacheConfig
-    from .kernels.native_pages_triton import copy_state_ring
+    from hcu_quant_plugin.kernels.native_pages_triton import copy_state_ring
 
     original_config = CacheConfig.__init__
     original_state = ce.StateBlock.__init__

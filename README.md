@@ -22,4 +22,4 @@ DeepInfer 在 HCU 上的 DeepSeek-V4.1 channel-FP8 模型插件。仓库包含�
 
 ## 结构参考
 
-按 [maxiaobetter/sglang-plugin-das](https://github.com/maxiaobetter/sglang-plugin-das/tree/c1673ae347794e615d397d06e33debb97e241b75) 的轻量注册、模型 hooks 和层实现分工组织。DeepInfer 使用显式 `hcu_quant_plugin.register()` 和既有 worker hook，不声明 SGLang entry point。详见[重构记录](docs/history/2026-11-02-model-layer-layout.md)。
+按 [maxiaobetter/sglang-plugin-das](https://github.com/maxiaobetter/sglang-plugin-das/tree/c1673ae347794e615d397d06e33debb97e241b75) 的轻量注册、模型 hooks/methods 和层实现分工组织。DeepInfer 使用显式 `hcu_quant_plugin.register()` 和既有 worker hook，不声明 SGLang entry point。详见[第一阶段](docs/history/2026-11-02-model-layer-layout.md)与[模型策略迁移](docs/history/2026-11-02-model-methods-layout.md)。

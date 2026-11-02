@@ -13,8 +13,10 @@ hcu-deepinfer-plugin/
 │   ├── config.py                插件策略与合法组合
 │   ├── integration.py           公开安装入口与失败状态
 │   ├── models/deepseek_v41/      模型 hooks、加载后准备与报告
+│   │   └── methods/             Attention/KV/DSpark/Engram 等模型策略
 │   ├── layers/channel_fp8.py    Linear/MoE/Wv 权重与执行方法
-│   ├── *.py                     现有模型/功能模块
+│   ├── direct_checkpoint.py    直接加载入口与加载报告
+│   ├── channel_config.py       channel-FP8 checkpoint 格式解析
 │   ├── integrations/           框架 metadata、安装接线与统一覆盖登记
 │   └── kernels/                 张量实现、vendor 封装及原生资源
 ├── probe_channel_runtime.py     现有手动探针
@@ -38,7 +40,9 @@ hcu-deepinfer-plugin/
 | 框架/adapter 接缝 | 负责类、metadata、别名和生命周期转换 |
 | 公共 kernels | 接收张量和明确参数，不负责识别框架模型类或替换框架函数 |
 
-`integrations/` 已承接 Indexer、top-k、路由、decode movement 的框架安装与 metadata 转换；`kernels/` 不再导入 DeepInfer 或安装框架绑定。除已移入 `models/deepseek_v41/` 的装配和准备逻辑，其余模型功能模块继续保留当前路径，模块/类换绑通过 `integrations.bindings` 进入共用 adapter registry。模型实例状态仍由模型 prepare 和报告管理。
+`integrations/` 已承接 Indexer、top-k、路由、decode movement 的框架安装与 metadata 转换；`kernels/` 不再导入 DeepInfer 或安装框架绑定。`models/deepseek_v41/methods/` 集中模型执行策略，包括 Attention、KV、bounded replay、DSpark、Engram、mHC 与采样；hooks 和 model prepare 显式调用这些策略。模块/类换绑通过 `integrations.bindings` 进入共用 adapter registry。模型实例状态仍由模型 prepare 和报告管理。
+
+`direct_checkpoint.py` 与 `channel_config.py` 保留现有加载和格式解析路径，继续承接真实实现；这次重构不迁移外部加载诊断所用的入口。包根的 `register()`、bootstrap、config 和 integration 也是稳定接入边界。旧根目录模型策略模块已移除，内部调用与运行时计数查询使用新路径，没有双份实现或空兼容壳。
 
 开发归属、配置、登记和快关以 adapter-das 为主；hcu-sglang-plugin 的文档方法作补充，不要求照搬其目录提案。
 

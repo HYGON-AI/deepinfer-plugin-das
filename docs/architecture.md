@@ -13,11 +13,11 @@
 | `models/deepseek_v41/model.py` | 加载后模型准备、权重策略与报告 |
 | `layers/channel_fp8.py` | Linear/MoE/Wv 层的权重与执行方法 |
 | `channel_config.py`、`direct_checkpoint.py` | channel-FP8 HF 配置与直接权重加载 |
-| `attention.py`、`kv_cache.py`、`native_cache.py` | 模型边界、KV 布局与容量接线 |
-| `bounded_replay.py` | 最后 KV 来源层后的 query 截断、CP 分布接线 |
-| `mhc.py`、`shared_experts.py`、`normal_prefill.py` | 模型层策略与 vendor 接口装配 |
-| `dspark.py`、`integrations/dspark_graph.py` | DSpark原生缓存、Markov边界、greedy/generic draft Graph |
-| `greedy_sampling.py`、`lm_head.py`、`q_lora_norm.py` | 已限定的采样与 dtype 边界 |
+| `models/deepseek_v41/methods/attention.py`、`models/deepseek_v41/methods/kv_cache.py`、`models/deepseek_v41/methods/native_cache.py` | 模型边界、KV 布局与容量接线 |
+| `models/deepseek_v41/methods/bounded_replay.py` | 最后 KV 来源层后的 query 截断、CP 分布接线 |
+| `models/deepseek_v41/methods/mhc.py`、`models/deepseek_v41/methods/shared_experts.py`、`models/deepseek_v41/methods/normal_prefill.py` | 模型层策略与 vendor 接口装配 |
+| `models/deepseek_v41/methods/dspark.py`、`integrations/dspark_graph.py` | DSpark原生缓存、Markov边界、greedy/generic draft Graph |
+| `models/deepseek_v41/methods/greedy_sampling.py`、`models/deepseek_v41/methods/lm_head.py`、`models/deepseek_v41/methods/q_lora_norm.py` | 已限定的采样与 dtype 边界 |
 | `kernels/` | Triton/torch/vendor 张量实现与布局封装 |
 | `kernels/sglang_native_src/` | 固定来源 JIT 代码及文件指纹 |
 | `probe_channel_runtime.py` | 手动有限算子/Graph 探针；不等于整模型验证 |
@@ -51,4 +51,6 @@ flowchart TD
 
 DSpark配置使用三层draft、五个proposals、窗口128；bounded replay保留draft特征37/38/39，物理rollback环继续由上游管理。共享adapter迁移与DSpark整套CP/DP精度结果见[DSpark记录](history/2026-10-28-dspark.md)。
 
-包根 `register()` 延迟调用原 worker 注册入口；`integration.install()` 延迟导入模型 hooks。hooks 继续通过共用 adapter registry 绑定；模型 prepare 仍在 checkpoint 完成后、Graph capture 前执行。所有数值 kernel 及其原生源码路径保持不变。
+包根 `register()` 延迟调用原 worker 注册入口；`integration.install()` 延迟导入模型 hooks。hooks 继续通过共用 adapter registry 绑定；模型 prepare 仍在 checkpoint 完成后、Graph capture 前执行。模型执行策略由 `models/deepseek_v41/methods/` 提供，通用层方法位于 `layers/`，框架接线仍位于 `integrations/`。数值 kernel 及其原生源码路径保持不变。
+
+本次分支同步了主工作区 v83 的 EPLB 映射批量搬运、动态长度特化治理和可选融合视觉 RoPE。它们与目录移动分开提交；原实验范围见[性能记录](history/2026-11-02-cp-vision-performance.md)，新布局的 GPU 回归仍为 pending。

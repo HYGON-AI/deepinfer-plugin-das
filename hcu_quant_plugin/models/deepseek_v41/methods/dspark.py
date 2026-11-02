@@ -10,9 +10,9 @@ def prepare(draft):
     from deepinfer.model_executor.models.v4_modules.attn import DFlashAttention
     from deepinfer.model_executor.layers.tilelang_ops.gather import gather
     from deepinfer.model_executor.parallel_utils.userbuffer import userbuffer
-    from .kernels.sglang_native_cpp import swa_pack
-    from .kernels.sglang_kv_cache import store_native
-    from .q_lora_norm import bind as bind_norm
+    from hcu_quant_plugin.kernels.sglang_native_cpp import swa_pack
+    from hcu_quant_plugin.kernels.sglang_kv_cache import store_native
+    from hcu_quant_plugin.models.deepseek_v41.methods.q_lora_norm import bind as bind_norm
 
     if (tuple(draft.target_layer_ids) != (37, 38, 39)
             or draft.window_size != 128 or draft.dflash_block_size != 5):
@@ -22,7 +22,7 @@ def prepare(draft):
     bind_norm(draft.projection_norm)
     if not draft.prefill_only:
         bind_norm(draft.post_norm)
-        from .kernels.dspark_markov_emu import logits as markov_logits
+        from hcu_quant_plugin.kernels.dspark_markov_emu import logits as markov_logits
 
         if not draft.enable_markov or draft.markov_w2.bias is not None:
             raise ValueError("DSpark V4.1 requires the bias-free Markov head")

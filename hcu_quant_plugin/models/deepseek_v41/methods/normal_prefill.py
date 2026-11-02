@@ -32,7 +32,7 @@ def prepare(model):
 
 
 def forward(layer, hidden_bf16, metadata):
-    from .kernels.normal_prefill import routed
+    from hcu_quant_plugin.kernels.normal_prefill import routed
 
     if not metadata.is_prompt or layer.ep_buffer is None:
         raise RuntimeError('Normal prefill requires prompt metadata and the existing EPBuffer')
@@ -42,7 +42,7 @@ def forward(layer, hidden_bf16, metadata):
                     layer.ep_buffer.vendor, layer._eplb_layer().expert_count)
     shared = layer.shared_forward(hidden_bf16)
     if hasattr(layer, '_hcu_routed_output_scale'):
-        from .kernels.moe_output_emu import merge
+        from hcu_quant_plugin.kernels.moe_output_emu import merge
 
         return merge(shared, output, layer._hcu_routed_output_scale)
     return output if shared is None else shared + output

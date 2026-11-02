@@ -1,7 +1,7 @@
 """Bind the single-model owned-row lookup through the existing Engram surface."""
 import hashlib
 import inspect
-from .integrations.bindings import bind
+from hcu_quant_plugin.integrations.bindings import bind
 
 _REPORT = None
 
@@ -12,7 +12,7 @@ def install():
         return _REPORT
     import deep_ep
     from deepinfer.model_executor.models.deepseek import DeepseekModel
-    from .integrations.engram_fetch import fetch
+    from hcu_quant_plugin.integrations.engram_fetch import fetch
 
     cls = deep_ep.EngramBuffer
     digest = hashlib.sha256(inspect.getsource(cls.fetch).strip().encode()).hexdigest()

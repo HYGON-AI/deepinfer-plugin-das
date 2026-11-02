@@ -78,3 +78,9 @@ CP spawn 子进程需要在入口顶层重新注册 plugin hook；adapter 的继
 报告所在目录须可写。adapter 启动快照早于 plugin 安装；plugin 报告的 `adapter_overrides` 记录报告生成时的覆盖，或在安装后读取 `hcu_adapter.registry.dump()`。模型实例内状态仍以 plugin 报告为准。源码 pin 不匹配时先定位版本差异。停用与回退见 [排障](troubleshooting.md)。
 
 `register()` 是轻量入口，读取并验证 `HCU_QUANT_CONTEXT` 后安装 worker import hook；原 `bootstrap.register_worker_hook()` 和 `integration.install()` 入口继续可用。新布局的 GPU 数值/Graph 验收尚未执行，不能继承旧路径成绩作为本次重构通过证明。
+
+## 内部模型模块迁移
+
+Attention/KV/DSpark/Engram 等执行策略现在位于 `hcu_quant_plugin.models.deepseek_v41.methods`。启动器继续使用上面的公开入口；自定义诊断若直接导入旧内部模块，需要按[迁移记录](history/2026-11-02-model-methods-layout.md)更新导入。直接 checkpoint 加载和格式解析入口保留原路径。
+
+本分支包含 v83 性能候选，历史测量依赖该实验的 adapter/plugin 配套快照；此页旧 adapter 接口基线不代表复现 v83 的完整版本组合。部署新布局前须按性能记录中的运行清单核对配套源码。当前仅完成本地结构与打包检查，未重新执行 GPU 验收。

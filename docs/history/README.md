@@ -27,3 +27,5 @@
 - [模型与层结构整理](2026-11-02-model-layer-layout.md)
 
 - [CP EPLB 与视觉性能跟进](2026-11-02-cp-vision-performance.md)
+
+- [模型执行策略迁移](2026-11-02-model-methods-layout.md)

@@ -54,14 +54,14 @@ def _bind_model(model, config):
     if checkpoint_report() is None or not checkpoint_report()['complete']:
         raise RuntimeError('Direct checkpoint loading must complete before binding')
     if config.mhc_backend == 'sglang':
-        from hcu_quant_plugin.mhc import prepare_runtime
+        from hcu_quant_plugin.models.deepseek_v41.methods.mhc import prepare_runtime
 
         report['mhc_post_runtime'] = prepare_runtime()
     if config.attention_backend == 'sglang_bf16':
-        from hcu_quant_plugin.kv_cache import report as kv_report
-        from hcu_quant_plugin.engram import install as install_engram
+        from hcu_quant_plugin.models.deepseek_v41.methods.kv_cache import report as kv_report
+        from hcu_quant_plugin.models.deepseek_v41.methods.engram import install as install_engram
 
-        from hcu_quant_plugin.bounded_replay import prepare as prepare_bounded_replay
+        from hcu_quant_plugin.models.deepseek_v41.methods.bounded_replay import prepare as prepare_bounded_replay
 
         report['bounded_replay'] = prepare_bounded_replay(model)
         report['kv_cache_policy'] = kv_report()
@@ -70,11 +70,11 @@ def _bind_model(model, config):
 
         report['decode_movement'] = install_decode_movement()
         from hcu_quant_plugin.integrations.sglang_indexer_quant import install as install_indexer_quant
-        from hcu_quant_plugin.greedy_sampling import install as install_greedy_sampling
+        from hcu_quant_plugin.models.deepseek_v41.methods.greedy_sampling import install as install_greedy_sampling
 
         report['indexer_quantization'] = install_indexer_quant()
         report['greedy_sampling'] = install_greedy_sampling()
-        from hcu_quant_plugin.lm_head import install as install_lm_head
+        from hcu_quant_plugin.models.deepseek_v41.methods.lm_head import install as install_lm_head
 
         report['lm_head_boundary'] = install_lm_head()
     label = 'HCU_QUANT_BOUND'
@@ -100,15 +100,15 @@ def _bind_model(model, config):
         gc.collect()
         report['allocated_after_gc'] = torch.cuda.memory_allocated()
         if config.dense_input_policy == 'attention_bf16':
-            from hcu_quant_plugin.activation_inputs import prepare as prepare_activation_inputs
+            from hcu_quant_plugin.models.deepseek_v41.methods.activation_inputs import prepare as prepare_activation_inputs
 
             report['dense_input_policy'] = prepare_activation_inputs(model)
         if config.shared_input_policy == 'sglang_bf16':
-            from hcu_quant_plugin.shared_experts import prepare as prepare_shared_inputs
+            from hcu_quant_plugin.models.deepseek_v41.methods.shared_experts import prepare as prepare_shared_inputs
 
             report['shared_input_policy'] = prepare_shared_inputs(model)
         if config.prefill_backend == 'sglang':
-            from hcu_quant_plugin.normal_prefill import prepare as prepare_normal_prefill
+            from hcu_quant_plugin.models.deepseek_v41.methods.normal_prefill import prepare as prepare_normal_prefill
             from hcu_quant_plugin.integrations.router_bridge import prepare as prepare_router
 
             report['prefill_policy'] = prepare_normal_prefill(model)
@@ -145,7 +145,7 @@ def _bind_model(model, config):
             if len(drafts) != 1 or drafts[0].MTP_num_layers != 3 or drafts[0].max_MTP_value != 5:
                 raise RuntimeError('DSpark requires the pinned three-layer, five-proposal draft')
             draft = drafts[0]
-            from hcu_quant_plugin.dspark import prepare as prepare_dspark
+            from hcu_quant_plugin.models.deepseek_v41.methods.dspark import prepare as prepare_dspark
 
             draft_contract = prepare_dspark(draft)
             draft_moes = [layer for layer in draft.modules() if isinstance(layer, DeepseekMoE)]
@@ -204,7 +204,7 @@ def _bind_model(model, config):
         for prefix, layer in modules:
             if isinstance(layer, V4AttentionBase):
                 if config.attention_backend == 'sglang_bf16':
-                    from hcu_quant_plugin.attention import prepare
+                    from hcu_quant_plugin.models.deepseek_v41.methods.attention import prepare
 
                     report.setdefault('attention_boundaries', []).append(
                         {'module': prefix, **prepare(layer)})

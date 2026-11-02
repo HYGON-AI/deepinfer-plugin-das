@@ -2,7 +2,7 @@
 
 
 def bind(norm):
-    from .kernels.sglang_mhc_boundary import normalize
+    from hcu_quant_plugin.kernels.sglang_mhc_boundary import normalize
 
     if getattr(norm, '_hcu_sglang_q_norm', False):
         raise RuntimeError('Q-LoRA norm was already bound')
