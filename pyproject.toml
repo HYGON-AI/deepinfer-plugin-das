@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,8 +9,10 @@ description = "DeepInfer model and layer policies for HCU"
 readme = "README.md"
 requires-python = ">=3.12"
 
-[tool.setuptools]
 license-files = ["licenses/*.txt", "THIRD_PARTY_NOTICES.md"]
+
+[tool.setuptools]
+include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["."]

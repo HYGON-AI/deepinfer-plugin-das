@@ -1,6 +1,6 @@
 """Bind the target sampler to the pinned SGLang LM-head rounding boundary."""
 import sys
-from .integrations.bindings import bind
+from hcu_quant_plugin.integrations.bindings import bind
 
 _INSTALLED = False
 
@@ -9,7 +9,7 @@ def install():
     global _INSTALLED
     if not _INSTALLED:
         from deepinfer.model_executor.layers import sampler_utils
-        from .kernels.sglang_lm_head_emu import logits
+        from hcu_quant_plugin.kernels.sglang_lm_head_emu import logits
 
         original = sampler_utils.get_logits
         for name, module in list(sys.modules.items()):

@@ -3,7 +3,7 @@ import hashlib
 import importlib
 from pathlib import Path
 import sys
-from .integrations.bindings import bind
+from hcu_quant_plugin.integrations.bindings import bind
 
 _INSTALLED = None
 
@@ -17,11 +17,11 @@ def install():
     from deepinfer.model_executor.models.v4_modules import attn, compress
     from deepinfer.model_executor.layers.tilelang_ops.fused_transform import KVCacheOutArgs
     from deepinfer.model_executor.layers.tilelang_ops.cache_common import KVCacheTensors
-    from .kernels import sglang_kv_cache as ops
-    from .kernels.sglang_kv_transform import compressed_values
+    from hcu_quant_plugin.kernels import sglang_kv_cache as ops
+    from hcu_quant_plugin.kernels.sglang_kv_transform import compressed_values
 
-    from .native_cache import install as install_native_cache
-    from .kernels.native_pages_triton import load_index, store_index
+    from hcu_quant_plugin.models.deepseek_v41.methods.native_cache import install as install_native_cache
+    from hcu_quant_plugin.kernels.native_pages_triton import load_index, store_index
 
     originals = {}
     for module in (cache_engine, attn, compress):
@@ -29,7 +29,7 @@ def install():
     if originals != {'deepinfer.worker.cache_engine': 'ca3d80120fe6bc50971b180278dd575d585e1a6c7a3c2174a8a6fd6213454161', 'deepinfer.model_executor.models.v4_modules.attn': 'cb228c8fd4c76200e2ec266c51872107cfe7b384fdc88458b3d1c0ff101f3116', 'deepinfer.model_executor.models.v4_modules.compress': '11bd28990062349369890f274051873dba98152bd9224d8164495eb1fadc53f2'}:
         raise RuntimeError("Plugin V4 KV requires the pinned upstream allocation/writer sources")
     native_policy = install_native_cache()
-    from .integrations.native_indexer import install as install_native_indexer
+    from hcu_quant_plugin.integrations.native_indexer import install as install_native_indexer
 
     install_native_indexer()
     # Allocate the same width for SWA and compressed main KV; Indexer allocation
@@ -84,7 +84,7 @@ def install():
             raise ValueError('Unsupported plugin V4 SWA transform')
         if cache_out and (out_args.out is not None or out_args.layout is not None):
             raise ValueError('Compressed KV must use the dedicated plugin binding')
-        from .kernels.sglang_native_cpp import swa_pack
+        from hcu_quant_plugin.kernels.sglang_native_cpp import swa_pack
 
         if norm_args is None or rope_args.conjugate or rope_args.offset not in (None, 448):
             raise ValueError('Native SWA writer requires forward RoPE and normalization')
@@ -108,7 +108,7 @@ def install():
         if layer.kv_compress_ratio not in (1, 2):
             raise ValueError('Only pinned low-ratio compressors are covered')
         if layer.kv_compress_ratio == 2:
-            from .integrations.c2_compress import store as store_c2
+            from hcu_quant_plugin.integrations.c2_compress import store as store_c2
 
             return store_c2(layer, projected_kv, kv_cache, state_cache, input_metadata,
                             return_pre_rope_kv=return_pre_rope_kv)

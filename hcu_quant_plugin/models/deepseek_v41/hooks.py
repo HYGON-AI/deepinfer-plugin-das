@@ -69,11 +69,11 @@ def _install(config=None):
 
     def moe_forward(layer, hidden_states, hidden_states_bf16, input_metadata):
         if config.prefill_backend == 'sglang' and input_metadata.is_prompt:
-            from hcu_quant_plugin.normal_prefill import forward as normal_forward
+            from hcu_quant_plugin.models.deepseek_v41.methods.normal_prefill import forward as normal_forward
 
             return normal_forward(layer, hidden_states_bf16, input_metadata)
         if config.shared_input_policy == 'sglang_bf16':
-            from hcu_quant_plugin.shared_experts import attach_raw
+            from hcu_quant_plugin.models.deepseek_v41.methods.shared_experts import attach_raw
 
             hidden_states = attach_raw(hidden_states, hidden_states_bf16)
         if (config.decode_backend != 'masked_ll' or input_metadata.is_prompt
@@ -114,7 +114,7 @@ def _install(config=None):
 
     def linear(layer, x, bias=None, out_acc=None):
         if config.dense_input_policy == 'attention_bf16' or config.shared_input_policy == 'sglang_bf16':
-            from hcu_quant_plugin.activation_inputs import observe
+            from hcu_quant_plugin.models.deepseek_v41.methods.activation_inputs import observe
 
             observe(layer, x)
         method = getattr(layer, '_hcu_channel_method', None)
@@ -143,7 +143,7 @@ def _install(config=None):
     bind(mlp, '_grouped_gemm', grouped)
     bind(deep_gemm, 'fp8_einsum', einsum)
     if config.shared_input_policy == 'sglang_bf16':
-        from hcu_quant_plugin.shared_experts import forward as shared_forward
+        from hcu_quant_plugin.models.deepseek_v41.methods.shared_experts import forward as shared_forward
 
         bind(mlp.DeepseekMoE, 'shared_forward', shared_forward)
     if config.decode_backend == 'masked_ll' or config.shared_input_policy == 'sglang_bf16':
@@ -162,11 +162,11 @@ def _install(config=None):
 
         bind(manager_type, 'close', close_buffers)
     if config.attention_backend == 'sglang_bf16':
-        from hcu_quant_plugin.attention import install as install_attention
+        from hcu_quant_plugin.models.deepseek_v41.methods.attention import install as install_attention
 
-        from hcu_quant_plugin.kv_cache import install as install_kv_cache
+        from hcu_quant_plugin.models.deepseek_v41.methods.kv_cache import install as install_kv_cache
 
-        from hcu_quant_plugin.bounded_replay import install as install_bounded_replay
+        from hcu_quant_plugin.models.deepseek_v41.methods.bounded_replay import install as install_bounded_replay
 
         install_bounded_replay()
         install_kv_cache()
@@ -183,7 +183,7 @@ def _install(config=None):
                 bind(module, 'mega_mhc', replacement)
         bind(deep_gemm, 'mega_mhc', replacement)
         if config.mhc_backend == 'sglang':
-            from hcu_quant_plugin.mhc import install as install_full_mhc
+            from hcu_quant_plugin.models.deepseek_v41.methods.mhc import install as install_full_mhc
 
             install_full_mhc()
     if config.indexer_logits_dtype == 'fp32':
@@ -244,7 +244,7 @@ def _install(config=None):
             value['indexer_fp32_counts'] = {} if indexer is None else indexer.usage()
             mhc = sys.modules.get('hcu_quant_plugin.kernels.native_mhc')
             value['mhc_stats_counts'] = {} if mhc is None else mhc.usage()
-            greedy = sys.modules.get('hcu_quant_plugin.greedy_sampling')
+            greedy = sys.modules.get('hcu_quant_plugin.models.deepseek_v41.methods.greedy_sampling')
             value['greedy_sampling_counts'] = {} if greedy is None else greedy.usage()
             template = os.environ.get('HCU_QUANT_REPORT')
             if template:

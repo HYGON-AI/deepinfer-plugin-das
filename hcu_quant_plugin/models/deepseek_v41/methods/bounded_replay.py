@@ -1,4 +1,4 @@
-from .integrations.bindings import bind
+from hcu_quant_plugin.integrations.bindings import bind
 """SGLang target and DSpark tail: last KV source + 1, 128 rows, interleaved CP."""
 
 _INSTALLED = False
@@ -16,7 +16,7 @@ def install():
     from deepinfer.worker.model_runner import ModelRunner
     from deepinfer.model_executor.models.v4_modules.attn import V4Attention
     from hcu_adapter.kernels import context_parallel_rccl as context_parallel
-    from .kernels.interleave_cp_triton import prepare, boundary
+    from hcu_quant_plugin.kernels.interleave_cp_triton import prepare, boundary
 
     if envs.DEEPINFER_USE_NEXTN_DECODE not in (0, 5):
         raise ValueError('Native replay supports target-only or five-proposal DSpark')

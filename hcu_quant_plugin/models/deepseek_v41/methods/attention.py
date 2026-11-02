@@ -2,11 +2,11 @@
 import hashlib
 from pathlib import Path
 import sys
-from .integrations.bindings import bind
+from hcu_quant_plugin.integrations.bindings import bind
 
 
 def prepare(layer):
-    from .kernels.sglang_attention import prepare_rope
+    from hcu_quant_plugin.kernels.sglang_attention import prepare_rope
 
     if (not layer.use_fused_norm_rope_attn_rope_cast or layer.use_q_b_norm
             or layer.num_heads not in (64, 128) or layer.qk_head_dim != 512):
@@ -17,7 +17,7 @@ def prepare(layer):
         raise RuntimeError('SGLang BF16 requires logical Q/Wv layout from the direct loader')
     prepare_rope(layer.rotary_emb.cos_sin_cache)
     layer._hcu_sglang_attention = True
-    from .q_lora_norm import bind as bind_q_lora_norm
+    from hcu_quant_plugin.models.deepseek_v41.methods.q_lora_norm import bind as bind_q_lora_norm
 
     bind_q_lora_norm(layer.q_a_norm)
     return {'policy': 'sglang_bf16', 'q_lora_norm': 'SGLang HCU BF16 RMSNorm', 'query': 'logical Q + pinned flat BF16 RoPE',
@@ -29,7 +29,7 @@ def prepare(layer):
 def install():
     from deepinfer.model_executor.layers import attention_backend as backend
     from deepinfer.model_executor.models.v4_modules.attn import V4Attention, V4AttentionBase
-    from .kernels import sglang_attention as ops
+    from hcu_quant_plugin.kernels import sglang_attention as ops
 
     if hashlib.sha256(Path(backend.__file__).read_bytes()).hexdigest() != '0ad1c371863524dacf199e2e8be25b02033221c3c85c9922d39d9696c6a247d3':
         raise RuntimeError('SGLang BF16 requires the pinned DeepInfer attention backend')
@@ -87,7 +87,7 @@ def install():
     bind(backend, 'decode_mla_mqa_sparse', decode)
     bind(V4AttentionBase, '_wv_and_o_proj', wv)
     bind(V4AttentionBase, '_fused_norm_rope_cast_kwargs', fused_kwargs)
-    from .integrations.prefill_indices import install as install_prefill_indices
+    from hcu_quant_plugin.integrations.prefill_indices import install as install_prefill_indices
 
     install_prefill_indices()
     return {'backend_source_sha256': hashlib.sha256(Path(backend.__file__).read_bytes()).hexdigest()}

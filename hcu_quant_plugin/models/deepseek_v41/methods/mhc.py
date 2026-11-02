@@ -2,7 +2,7 @@
 import hashlib
 from pathlib import Path
 import sys
-from .integrations.bindings import bind
+from hcu_quant_plugin.integrations.bindings import bind
 
 _RUNTIME = None
 
@@ -29,8 +29,8 @@ def prepare_runtime():
 
 def install():
     from deepinfer.model_executor.models.v4_modules import hc, mhc_ops
-    from .kernels import native_mhc
-    from .kernels.sglang_mhc_boundary import combine, normalize
+    from hcu_quant_plugin.kernels import native_mhc
+    from hcu_quant_plugin.kernels.sglang_mhc_boundary import combine, normalize
 
     prepare_runtime()
     if hashlib.sha256(Path(hc.__file__).read_bytes()).hexdigest() != '1dd2d2e880c28deaa77363f040c31b451d1aeedf4ea188ace6803798713e3701':

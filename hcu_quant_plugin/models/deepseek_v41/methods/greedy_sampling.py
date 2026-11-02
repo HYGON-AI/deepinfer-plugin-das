@@ -6,7 +6,7 @@ copied to the host to select a branch. Non-greedy and logprob-only calls retain 
 from contextvars import ContextVar
 import functools
 import sys
-from .integrations.bindings import bind
+from hcu_quant_plugin.integrations.bindings import bind
 
 _GREEDY = ContextVar('hcu_target_greedy', default=False)
 _INSTALLED = False
@@ -38,7 +38,7 @@ def install():
                                    last_nextn_token_logprobs=last_nextn_token_logprobs,
                                    last_next_n_token_ids=last_next_n_token_ids,
                                    mtp_info_read_rows=mtp_info_read_rows)
-        from .kernels.dspark_greedy import sample as greedy_sample
+        from hcu_quant_plugin.kernels.dspark_greedy import sample as greedy_sample
 
         result = greedy_sample(logits, sampling_inputs.logits.temperatures,
                                logprobs_out, is_verify, last_nextn_token_logprobs,
@@ -70,7 +70,7 @@ def install():
             bind(holder, 'fused_sample', sample)
     bind(module, 'fused_sample', sample)
     bind(Sampler, 'forward', forward)
-    from .integrations.dspark_graph import install as install_draft_graph
+    from hcu_quant_plugin.integrations.dspark_graph import install as install_draft_graph
 
     install_draft_graph(_GREEDY, _COUNTS)
     _INSTALLED = True
@@ -79,6 +79,6 @@ def install():
 
 
 def usage():
-    from .kernels.dspark_greedy import usage as kernel_usage
+    from hcu_quant_plugin.kernels.dspark_greedy import usage as kernel_usage
 
     return {**_COUNTS, 'kernel_calls': kernel_usage()}
