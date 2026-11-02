@@ -11,7 +11,9 @@ hcu-deepinfer-plugin/
 ├── hcu_quant_plugin/            当前运行时包，保留现有导入名
 │   ├── bootstrap.py             worker 导入接入
 │   ├── config.py                插件策略与合法组合
-│   ├── integration.py           安装聚合与模型准备
+│   ├── integration.py           公开安装入口与失败状态
+│   ├── models/deepseek_v41/      模型 hooks、加载后准备与报告
+│   ├── layers/channel_fp8.py    Linear/MoE/Wv 权重与执行方法
 │   ├── *.py                     现有模型/功能模块
 │   ├── integrations/           框架 metadata、安装接线与统一覆盖登记
 │   └── kernels/                 张量实现、vendor 封装及原生资源
@@ -36,7 +38,7 @@ hcu-deepinfer-plugin/
 | 框架/adapter 接缝 | 负责类、metadata、别名和生命周期转换 |
 | 公共 kernels | 接收张量和明确参数，不负责识别框架模型类或替换框架函数 |
 
-`integrations/` 已承接 Indexer、top-k、路由、decode movement 的框架安装与 metadata 转换；`kernels/` 不再导入 DeepInfer 或安装框架绑定。顶层模型功能模块继续保留当前路径，模块/类换绑通过 `integrations.bindings` 进入共用 adapter registry。模型实例状态仍由模型 prepare 和报告管理。
+`integrations/` 已承接 Indexer、top-k、路由、decode movement 的框架安装与 metadata 转换；`kernels/` 不再导入 DeepInfer 或安装框架绑定。除已移入 `models/deepseek_v41/` 的装配和准备逻辑，其余模型功能模块继续保留当前路径，模块/类换绑通过 `integrations.bindings` 进入共用 adapter registry。模型实例状态仍由模型 prepare 和报告管理。
 
 开发归属、配置、登记和快关以 adapter-das 为主；hcu-sglang-plugin 的文档方法作补充，不要求照搬其目录提案。
 
@@ -46,7 +48,7 @@ hcu-deepinfer-plugin/
 
 源码包、许可证和必要原生资源进入 Git；模型、凭据、二进制、trace、原始日志、构建与缓存留在忽略目录。文档的外部输入用变量表示，链接保持可随仓库克隆使用。
 
-当前没有 `pyproject.toml`、wheel 或正式插件发现入口。增加打包时需同步入口、依赖、资源声明、安装手册和适用检查；不可将源码路径接入描述为已支持标准安装。
+`pyproject.toml` 定义插件包与 JIT 源码资源；安装不附带外部推理环境。`register()` 显式接入 DeepInfer worker 链，没有自动发现 entry point。
 
 ## 具体实现与组合入口
 

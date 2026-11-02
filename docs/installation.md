@@ -1,6 +1,6 @@
 # 源码接入与启动顺序
 
-本文用于在已有合格 HCU 环境中接入本插件。当前没有 pyproject/wheel 或 SGLang 风格 entry point，使用源码路径和显式启动器；不要直接执行 `pip install -e .` 或设置 `SGLANG_PLUGINS` 期待生效。
+本文用于在已有合格 HCU 环境中接入本插件。支持 `pip install -e . --no-deps` 或构建 wheel 安装插件本身；固定运行时依赖仍由部署环境提供，不自动从 PyPI 安装 DeepInfer/Torch/vendor。也可继续使用源码路径。DeepInfer 没有本插件所需的 SGLang entry point，设置 `SGLANG_PLUGINS` 不会启用本插件。
 
 ## 依赖与验证状态
 
@@ -59,8 +59,8 @@ export HCU_QUANT_CONTEXT="$(python3 -c 'import json; from hcu_quant_plugin.confi
 以下只是接入顺序，需并入配套 DeepInfer 离线多进程启动器，不是完整多卡启动程序：
 
 ```python
-from hcu_quant_plugin.bootstrap import register_worker_hook
-register_worker_hook()
+from hcu_quant_plugin import register
+register()
 
 # 每个 worker 设置好 CUDA/HIP 可见性后，在导入 engine 之前执行。
 from hcu_adapter.bridges.deepinfer import install_runtime
@@ -76,3 +76,5 @@ CP spawn 子进程需要在入口顶层重新注册 plugin hook；adapter 的继
 核对同一进程的 interpreter、`deepinfer.__file__`、`hcu_quant_plugin.__file__`、adapter/vendor 路径。加载日志应有 `HCU_QUANT_INSTALLED`，报告应记录完成的 checkpoint_loading、实际 bound 模块及 backend。仅有环境变量或安装日志不足以说明 Graph replay 和精度通过。
 
 报告所在目录须可写。adapter 启动快照早于 plugin 安装；plugin 报告的 `adapter_overrides` 记录报告生成时的覆盖，或在安装后读取 `hcu_adapter.registry.dump()`。模型实例内状态仍以 plugin 报告为准。源码 pin 不匹配时先定位版本差异。停用与回退见 [排障](troubleshooting.md)。
+
+`register()` 是轻量入口，读取并验证 `HCU_QUANT_CONTEXT` 后安装 worker import hook；原 `bootstrap.register_worker_hook()` 和 `integration.install()` 入口继续可用。新布局的 GPU 数值/Graph 验收尚未执行，不能继承旧路径成绩作为本次重构通过证明。

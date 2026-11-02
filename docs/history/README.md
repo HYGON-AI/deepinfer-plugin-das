@@ -23,3 +23,5 @@
 - [组件归档与本地结构验证（2026-10-29）](2026-10-29-component-normalization.md)
 
 - [2026-11-01 Vision policy candidate](2026-11-01-vision-policy.md)
+
+- [模型与层结构整理](2026-11-02-model-layer-layout.md)

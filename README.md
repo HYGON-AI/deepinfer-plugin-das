@@ -2,7 +2,7 @@
 
 DeepInfer 在 HCU 上的 DeepSeek-V4.1 channel-FP8 模型插件。仓库包含实际运行时代码，Python 包名保持 `hcu_quant_plugin`；本地旧目录名 `hcu-deepinfer-quant-plugin` 不影响导入。
 
-插件在固定 DeepInfer + HCU adapter + vendor 组合上提供 channel-FP8 直接加载、SGLang 对齐的模型执行路径、原生 KV 页与 bounded replay。HCU 平台兼容由独立 adapter 提供；本仓当前不是可单独 `pip install` 的完整推理环境，也没有 HTTP serving 入口。
+插件在固定 DeepInfer + HCU adapter + vendor 组合上提供 channel-FP8 直接加载、SGLang 对齐的模型执行路径、原生 KV 页与 bounded replay。HCU 平台兼容由独立 adapter 提供；本仓可通过 `pip install -e . --no-deps` 安装插件包；固定的 DeepInfer、adapter、Torch 和 vendor 依赖须另外准备，没有 HTTP serving 入口。
 
 ## 使用入口
 
@@ -20,6 +20,6 @@ DeepInfer 在 HCU 上的 DeepSeek-V4.1 channel-FP8 模型插件。仓库包含�
 | 查看适配过程与实验记录 | [历史目录](docs/history/README.md) |
 | 查继承源码和许可 | [来源记录](docs/sources.md)、[第三方声明](THIRD_PARTY_NOTICES.md) |
 
-## 文档参考
+## 结构参考
 
-文档组织和组合治理参考 [Sherlolo/hcu-sglang-plugin](https://github.com/Sherlolo/hcu-sglang-plugin/tree/7b1a7f5da393befe2d98718f4f57539a63e1a08f)。
+按 [maxiaobetter/sglang-plugin-das](https://github.com/maxiaobetter/sglang-plugin-das/tree/c1673ae347794e615d397d06e33debb97e241b75) 的轻量注册、模型 hooks 和层实现分工组织。DeepInfer 使用显式 `hcu_quant_plugin.register()` 和既有 worker hook，不声明 SGLang entry point。详见[重构记录](docs/history/2026-11-02-model-layer-layout.md)。

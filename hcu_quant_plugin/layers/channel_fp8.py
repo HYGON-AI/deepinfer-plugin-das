@@ -36,7 +36,7 @@ class ChannelFP8LinearMethod:
         import torch
         from deepinfer.model_executor.layers.linear import get_fp8_cast_params
         from tile_kernels.quant import per_token_cast
-        from .kernels.grouped_channel_fp8_triton import channel_gemm
+        from hcu_quant_plugin.kernels.grouped_channel_fp8_triton import channel_gemm
 
         if self.backend == 'deepgemm' and not isinstance(x, torch.Tensor):
             name = getattr(layer.weight, '_hcu_channel_input_name', type(layer).__name__)
@@ -52,7 +52,7 @@ class ChannelFP8LinearMethod:
             raise ValueError('Channel-FP8 output must retain the upstream output alignment')
         self.python_dispatch_calls += 1
         if self.backend == 'deepgemm':
-            from .kernels.native_channel_fp8 import native_gemm
+            from hcu_quant_plugin.kernels.native_channel_fp8 import native_gemm
 
             native_gemm(x, layer.weight, layer.weight.sf, layer._flatten_output(output),
                         accumulator=None if out_acc is None else layer._flatten_output(out_acc))
@@ -76,7 +76,7 @@ class ChannelFP8MoEMethod:
             weight = getattr(layer, name)
             records[name] = _bind_weight(weight, grouped=True)
             if self.backend == 'deepgemm':
-                from .kernels.native_grouped_fp8 import pack_weight
+                from hcu_quant_plugin.kernels.native_grouped_fp8 import pack_weight
 
                 started = time.perf_counter()
                 weight.data = pack_weight(weight, weight.sf)
@@ -91,11 +91,11 @@ class ChannelFP8MoEMethod:
     def apply_grouped(a, b, output, layout):
         weight, scale = b
         if getattr(scale, 'hcu_moe_backend', None) == 'deepgemm':
-            from .kernels.native_grouped_fp8 import native_grouped_gemm
+            from hcu_quant_plugin.kernels.native_grouped_fp8 import native_grouped_gemm
 
             native_grouped_gemm(a, weight, scale, output, layout=layout)
         else:
-            from .kernels.grouped_channel_fp8_triton import channel_gemm
+            from hcu_quant_plugin.kernels.grouped_channel_fp8_triton import channel_gemm
 
             channel_gemm(a, weight, scale, output, layout=layout)
 

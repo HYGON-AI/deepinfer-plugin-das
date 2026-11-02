@@ -1,0 +1,3 @@
+include THIRD_PARTY_NOTICES.md
+recursive-include licenses *
+recursive-include hcu_quant_plugin/kernels/sglang_native_src *
