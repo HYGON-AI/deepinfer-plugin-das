@@ -4,15 +4,22 @@ from pathlib import Path
 from .bindings import bind
 
 _INSTALLED = False
+_FUSED_ROPE = None
 _SOURCE_SHA256 = '9da68b1c8ac2eeab6a331e0ce91bfae241c7ea3ebddc897a3abf3d933e70dc94'
 
 
-def install():
-    global _INSTALLED
+def install(*, fused_rope=False):
+    global _INSTALLED, _FUSED_ROPE
     if _INSTALLED:
+        if fused_rope != _FUSED_ROPE:
+            raise RuntimeError('Vision policy is already installed with a different RoPE provider')
         return
     from deepinfer.model_executor.models.vision_encoder import vit, mlp_projector as projector
     from ..kernels import vision_policy_emu as kernels
+
+    rotary = kernels.rotary
+    if fused_rope:
+        from ..kernels.vision_policy_triton import rotary
 
     if hashlib.sha256(Path(vit.__file__).read_bytes()).hexdigest() != _SOURCE_SHA256:
         raise RuntimeError('Vision policy requires the qualified DeepInfer ViT source')
@@ -39,8 +46,9 @@ def install():
 
     for name, implementation in [('_linear', kernels.linear), ('_norm', kernels.norm),
                                   ('norm', kernels.final_norm), ('swiglu_forward', kernels.swiglu),
-                                  ('apply_rotary', kernels.rotary)]:
+                                  ('apply_rotary', rotary)]:
         bind(vit, name, implementation)
     bind(vit.VisionTransformer, '__init__', initialize)
     bind(projector.MlpProjector, '__init__', initialize_projector)
+    _FUSED_ROPE = fused_rope
     _INSTALLED = True

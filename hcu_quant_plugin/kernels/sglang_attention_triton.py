@@ -73,8 +73,8 @@ def apply_rotary_emb_flat_kernel(
     tl.store(x_ptr + xo, out.to(x_ptr.dtype.element_ty), mask=rmask[:, None])
 
 
-@triton.jit
-def _valid_indices(X, Y, N: tl.constexpr, LIMIT: tl.constexpr, BLOCK: tl.constexpr):
+@triton.jit(do_not_specialize=['N', 'LIMIT'])
+def _valid_indices(X, Y, N, LIMIT, BLOCK: tl.constexpr):
     i = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
     value = tl.load(X + i, i < N, other=-1)
     tl.store(Y + i, tl.where((value >= 0) & (value < LIMIT), value, -1), i < N)

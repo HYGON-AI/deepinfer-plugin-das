@@ -137,6 +137,24 @@ Triton 特化变体；调用和计数语义不变，也不增加配置项。该�
 
 v73 已完成静态表与变化输入 Graph 验证，以及 CP8EP8/DP8EP8 基线和变长验证＋EPLB 四组整模型回归；每组 109/112，112 个原题答案与 SGLang 参考一致，重复答案 16/16 一致。实际重排后的 20 份主/草稿映射表与固定 SGLang 原函数逐位一致。完整 token 序列仍有差异；独立性能负载关闭了变长验证和 EPLB，不作为功能组合的性能验收。详见[阶段记录](history/2026-10-28-upstream-features.md)。
 
+## EPLB mapping transfers
+
+`eplb_stage_maps=True` opts into staging the complete old/new expert mappings
+on CPU before the existing P2P weight shuffle. It replaces per-layer GPU-to-host
+mapping reads without changing placement decisions, communication pairing,
+weight storage or the post-shuffle static routing refresh. The default is false.
+The shuffle source is pinned; unknown versions fail at installation. The IPC
+shuffle path is unchanged. This operates inside the existing synchronous
+rearrangement phase, outside Graph replay. See the
+[performance follow-up](history/2026-11-02-cp-vision-performance.md) for validation
+and timing scope.
+
+The existing SGLang-aligned gather/KV/index filtering paths keep varying token
+counts and valid-index limits as runtime scalars. Page geometry and strides
+remain compile-time constants. This avoids a new Triton specialization for
+each prefill length and does not add a configuration switch or change numerical
+policy; the same performance record contains the byte and Graph checks.
+
 ## Vision numerical policy
 
 `vision_policy="existing"` preserves the current DeepInfer vision path by default.
@@ -166,3 +184,11 @@ logical expert weight/scale bytes and stable physical storage across actual
 main/draft rearrangements. These diagnostics do not change the runtime policy
 or establish an exclusive cause for every general-suite token difference.
 Restore `existing` and the adapter `torch` provider for the baseline.
+
+`vision_policy="sglang_bf16_fused"` retains the same source pins, numerical
+policy and projector layout, and selects the plugin's fused Triton RoPE.
+It uses separate FP32 products and sums, with contraction disabled, then writes
+BF16 Q/K in place. Unsupported tensor layouts use the existing Torch rotary
+implementation. This option is explicit; `existing` remains the default.
+The implementation and measured scope are recorded in the
+[performance follow-up](history/2026-11-02-cp-vision-performance.md).

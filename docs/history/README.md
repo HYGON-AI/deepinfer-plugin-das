@@ -25,3 +25,5 @@
 - [2026-11-01 Vision policy candidate](2026-11-01-vision-policy.md)
 
 - [模型与层结构整理](2026-11-02-model-layer-layout.md)
+
+- [CP EPLB 与视觉性能跟进](2026-11-02-cp-vision-performance.md)

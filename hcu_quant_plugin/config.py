@@ -23,10 +23,13 @@ class ChannelFP8Config:
     compressor_bf16_rounding: bool = False
     expert_dispatch_policy: str = 'deepinfer'
     vision_policy: str = 'existing'
+    eplb_stage_maps: bool = False
 
     def __post_init__(self):
-        if self.vision_policy not in ('existing', 'sglang_bf16'):
-            raise ValueError('Vision policy must be existing or sglang_bf16')
+        if type(self.eplb_stage_maps) is not bool:
+            raise TypeError('eplb_stage_maps must be a boolean')
+        if self.vision_policy not in ('existing', 'sglang_bf16', 'sglang_bf16_fused'):
+            raise ValueError('Vision policy must be existing, sglang_bf16 or sglang_bf16_fused')
         if self.expert_dispatch_policy not in ('deepinfer', 'sglang_static'):
             raise ValueError('Expert dispatch policy must be deepinfer or sglang_static')
         if self.expert_dispatch_policy == 'sglang_static' and (
