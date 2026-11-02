@@ -8,7 +8,10 @@
 |---|---|
 | `hcu_quant_plugin/bootstrap.py` | 读取 worker context，在 engine 导入链中延迟安装 |
 | `config.py` | 不可变 `ChannelFP8Config`、合法组合与模型策略工厂 |
-| `integration.py` | 安装与模型加载后准备、模块换绑、通信资源清理、报告 |
+| `integration.py` | 公开 install 入口与失败锁存 |
+| `models/deepseek_v41/hooks.py` | 模型绑定、安装状态、资源清理接线 |
+| `models/deepseek_v41/model.py` | 加载后模型准备、权重策略与报告 |
+| `layers/channel_fp8.py` | Linear/MoE/Wv 层的权重与执行方法 |
 | `channel_config.py`、`direct_checkpoint.py` | channel-FP8 HF 配置与直接权重加载 |
 | `attention.py`、`kv_cache.py`、`native_cache.py` | 模型边界、KV 布局与容量接线 |
 | `bounded_replay.py` | 最后 KV 来源层后的 query 截断、CP 分布接线 |
@@ -47,3 +50,5 @@ flowchart TD
 模型实例的权重、运行时资源与方法绑定继续由 prepare 管理。统一 registry 不代替模型状态报告；此次整理不改变已定义的模型策略，也不证明迁移后数值/性能已通过。迁移记录见 [history](history/2026-10-28-shared-adapter.md)。
 
 DSpark配置使用三层draft、五个proposals、窗口128；bounded replay保留draft特征37/38/39，物理rollback环继续由上游管理。共享adapter迁移与DSpark整套CP/DP精度结果见[DSpark记录](history/2026-10-28-dspark.md)。
+
+包根 `register()` 延迟调用原 worker 注册入口；`integration.install()` 延迟导入模型 hooks。hooks 继续通过共用 adapter registry 绑定；模型 prepare 仍在 checkpoint 完成后、Graph capture 前执行。所有数值 kernel 及其原生源码路径保持不变。
