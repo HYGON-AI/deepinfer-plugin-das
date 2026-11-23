@@ -14,33 +14,7 @@
 """Pinned SGLang HCU mHC post/combine candidate, separate from stats policy."""
 import torch
 import triton
-import triton.language as tl
-
-@triton.jit
-def _hc_combine_kernel(
-    x_ptr,
-    pre_ptr,
-    y_ptr,
-    H,
-    x_stride_m,
-    pre_stride_m,
-    pre_stride_k,
-    y_stride_m,
-    HC: tl.constexpr,
-    BLOCK_H: tl.constexpr,
-):
-    pid_m = tl.program_id(0)
-    pid_h = tl.program_id(1)
-    offs_h = pid_h * BLOCK_H + tl.arange(0, BLOCK_H)
-    mask = offs_h < H
-    acc = tl.zeros([BLOCK_H], dtype=tl.float32)
-    for k in tl.static_range(HC):
-        pk = tl.load(pre_ptr + pid_m * pre_stride_m + k * pre_stride_k).to(tl.float32)
-        xv = tl.load(
-            x_ptr + pid_m * x_stride_m + k * H + offs_h, mask=mask, other=0.0
-        ).to(tl.float32)
-        acc += pk * xv
-    tl.store(y_ptr + pid_m * y_stride_m + offs_h, acc, mask=mask)
+from .sglang_mhc_boundary_triton import _hc_combine_kernel
 
 
 def post(x, residual, post_mix, comb, out):

@@ -9,6 +9,7 @@ The default existing policy and frozen runtime snapshots are unchanged.
 """
 import torch
 from .tensor_contract import version
+from . import native_mhc_emu
 
 
 def prepare_weight(fn):
@@ -29,11 +30,9 @@ def mix_stats(x, parts, scale, base, iters, rms_eps, hc_eps):
                 torch.empty((0, 4, 4), dtype=torch.float32, device=x.device))
 
     if 'fp32_fn' in parts:
-        from .sglang_mhc_split import split_sinkhorn
+        from .sglang_mhc_split_fork import split_sinkhorn
 
-        value = x.float()
-        projection = (value @ parts['fp32_fn'].T) * torch.rsqrt(
-            value.square().mean(-1, keepdim=True) + rms_eps)
+        projection = native_mhc_emu.projection(x, parts['fp32_fn'], rms_eps)
         return split_sinkhorn(projection, scale, base, iters, hc_eps)
     if 4096 <= x.shape[0] <= 65536:
         return lightop.hc_mix_stats_sinkhorn_bf16x3(
@@ -71,33 +70,28 @@ def mega_mhc(x, residual, shifted_prev_mix, post_mix, comb_res_mix, fn, mix_scal
 
         post(x, residual, post_mix, comb_res_mix, new_residual)
     else:
-        trunk = x.float().unsqueeze(1) * post_mix
-        trunk = trunk + torch.einsum("tij,tih->tjh", comb_res_mix, residual.float())
-        new_residual.copy_(trunk)
-        trunk = new_residual.float()
+        trunk = native_mhc_emu.post(x, residual, post_mix, comb_res_mix, new_residual)
     norm_input = None
     if shifted_prev_mix is not None:
         norm_input = (combine(new_residual, shifted_prev_mix) if sglang_boundary else
-                      (trunk * shifted_prev_mix).sum(dim=1).to(torch.bfloat16))
+                      native_mhc_emu.combine(trunk, shifted_prev_mix))
     pre, post, comb = mix_stats(new_residual.flatten(1), weight_parts, mix_scales,
                                 mix_bases, num_sinkhorn_iters, hc_norm_eps, sinkhorn_eps)
     pre_mix = pre.unsqueeze(2)
-    from .mhc_output_copy import copy_coefficients
+    from .mhc_output_copy_triton import copy_coefficients
 
     copy_coefficients(pre, post, comb, new_prev_mix, new_post_mix, new_comb_res_mix)
     if norm_input is None:
         norm_input = (combine(new_residual, pre_mix) if sglang_boundary else
-                      (trunk * pre_mix).sum(dim=1).to(torch.bfloat16))
+                      native_mhc_emu.combine(trunk, pre_mix))
     if sglang_boundary:
         y = normalize(norm_input, rmsnorm_weight, rmsnorm_eps, rmsnorm_scale, out=y_bf16)
     else:
-        value = norm_input.float()
-        y = (value * torch.rsqrt(value.square().mean(1) + rmsnorm_eps).unsqueeze(1)
-             * (rmsnorm_weight.float() * rmsnorm_scale)).to(torch.bfloat16)
+        y = native_mhc_emu.normalize(norm_input, rmsnorm_weight, rmsnorm_eps, rmsnorm_scale)
     if y_bf16 is not None and y_bf16 is not y:
         y_bf16.copy_(y)
     if y_fp8 is not None:
-        from kernels.lightop_ops import per_token_cast
+        from hcu_adapter.kernels.quant_lightop import per_token_cast
 
         q, sf = per_token_cast(y, "e4m3", 32, round_sf=True, use_packed_ue8m0=True)
         y_fp8.copy_(q)

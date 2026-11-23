@@ -23,3 +23,7 @@
 ## 修改检查
 
 修改前检查工作区；修改后审阅实际 diff，执行本仓 lint 和 `git diff --check`。Python 语法已由 L0 检查。运行时验证范围按[验证规范](validation.md)选择，不把格式化或 AST 检查当作数值证明。
+
+## 共用 adapter 规约优先
+
+开发规约以 adapter-das 为主：使用统一 catalog、环境和 runtime registry；框架接线与张量实现分离；同名算子须核对实际契约。plugin 自有模型配置仍由 `ChannelFP8Config` 管理，不复制 adapter 配置解析器。

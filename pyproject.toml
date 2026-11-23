@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hcu-deepinfer-plugin"
+version = "0.1.0"
+description = "DeepInfer model and layer policies for HCU"
+readme = "README.md"
+requires-python = ">=3.12"
+
+license-files = ["licenses/*.txt", "THIRD_PARTY_NOTICES.md"]
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["hcu_quant_plugin*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+hcu_quant_plugin = ["kernels/sglang_native_src/**/*", "kernels/sglang_native_src/*"]
