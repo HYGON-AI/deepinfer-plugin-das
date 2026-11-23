@@ -11,3 +11,7 @@
 历史 CP8/EP8 图文诊断在修正 MegaMoE Graph 参数更新后为 28/28，target/draft 各重放 24 次。后续 CP 的 EPLB 开关对照记录了实际重排及正确输出。DP 最终对照待验证。两阶段的依赖和实现细节见 [11 月 2 日记录](2026-11-02-fp8-megamoe.md)。
 
 本轮迁入上述 MegaMoE 工作树并适配 registry。当前组合的 prefill、decode、MTP 和变输入 Graph 重放均未验证，性能与端到端精度待按[验收顺序](../validation.md)复核。
+
+## DeepGEMM + DeepEP 离线启动示例
+
+示例版本 `1a13eaa` 的本地 L0、三个 shell 入口的 `bash -n` 和 `--help` 均已通过。当前组合在 CP8/EP8 上仍有三项待实测：Base 完成真实文本续写，DSpark 产生提议并由主模型验证，DSpark + EPLB 达到重排周期并记录实际重排日志。
