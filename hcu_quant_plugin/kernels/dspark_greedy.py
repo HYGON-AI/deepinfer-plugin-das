@@ -37,6 +37,10 @@ def _supported(logits, temperatures, out, is_verify, draft_logprobs, draft_ids, 
 
 def sample(logits, temperatures, logprobs_out, is_verify, draft_logprobs,
            draft_ids, read_rows):
+    if draft_logprobs is not None and read_rows is None:
+        rows = logits.shape[0]
+        if draft_logprobs.shape[0] != rows or draft_ids is None or draft_ids.shape != (rows,):
+            raise ValueError('Greedy verification without read_rows requires one draft row and token ID per logit row')
     arguments = (logits, temperatures, logprobs_out, is_verify, draft_logprobs, draft_ids, read_rows)
     if _supported(*arguments):
         from .dspark_greedy_triton import sample as fused_sample

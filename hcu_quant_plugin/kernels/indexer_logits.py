@@ -16,8 +16,10 @@ def usage():
 def fp32_provider(provider, *, sparse_decode=None):
     if provider.__name__ == 'fp8_fp4_mqa_logits':
         return _dense_fp32_provider(provider)
-    if provider.__name__ in ('fp8_fp4_paged_mqa_logits', 'fp8_fp4_paged_sparse_mqa_logits'):
-        return _paged_fp32_provider(provider, sparse_decode)
+    if provider.__name__ == 'fp8_fp4_paged_mqa_logits':
+        return _paged_dense_fp32_provider(provider)
+    if provider.__name__ == 'fp8_fp4_paged_sparse_mqa_logits':
+        return _paged_sparse_fp32_provider(provider, sparse_decode)
     if provider.__name__ == 'fp8_fp4_sparse_mqa_logits':
         return _sparse_fp32_provider(provider)
 
@@ -114,21 +116,29 @@ def candidate_block_max_fp32(logits, valid_lens, block_size):
     return storage, count
 
 
-def _paged_fp32_provider(provider, sparse_decode):
+def _paged_dense_fp32_provider(provider):
     @functools.wraps(provider)
-    def forward(q, cache, weights, *args, **kwargs):
+    def forward(q, fused_kv_cache, weights, context_lens, block_table,
+                schedule_meta, max_context_len, indices=None, *, output_dtype=torch.float32):
         from .native_pages_triton import indexer_view
         from hcu_adapter.kernels.packed_indexer_triton import paged_dense
 
-        if provider.__name__ == 'fp8_fp4_paged_mqa_logits':
-            lens, table, schedule, width = args
-            native, mapped = indexer_view(cache, table)
-            result = paged_dense(q, native, weights, lens, mapped, width, output_dtype=torch.float32)
-        else:
-            metadata, capacity, block = args
-            if sparse_decode is None:
-                raise RuntimeError("Sparse Indexer metadata bridge is required")
-            result = sparse_decode(q, cache, weights, metadata, capacity, block)
+        native, mapped = indexer_view(fused_kv_cache, block_table)
+        result = paged_dense(q, native, weights, context_lens, mapped, max_context_len,
+                             output_dtype=torch.float32)
+        name = provider.__name__ + '.direct_page64'
+        _COUNTS[name] = _COUNTS.get(name, 0) + 1
+        return result
+    return forward
+
+
+def _paged_sparse_fp32_provider(provider, sparse_decode):
+    @functools.wraps(provider)
+    def forward(q, fused_kv_cache, weights, metadata, num_max_sparse_blocks,
+                sparse_block_kv, *, output_dtype=torch.float32):
+        if sparse_decode is None:
+            raise RuntimeError("Sparse Indexer metadata bridge is required")
+        result = sparse_decode(q, fused_kv_cache, weights, metadata, num_max_sparse_blocks, sparse_block_kv)
         name = provider.__name__ + '.direct_page64'
         _COUNTS[name] = _COUNTS.get(name, 0) + 1
         return result

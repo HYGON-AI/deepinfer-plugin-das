@@ -5,9 +5,9 @@ import time
 
 import torch
 
-from hcu_quant_plugin.kernels.grouped_channel_fp8 import channel_gemm
-from kernels.gemm import dequantize_fp8
-from kernels.quant import per_token_cast
+from hcu_adapter.kernels.gemm_emu import dequantize_fp8
+from hcu_adapter.kernels.quant_emu import per_token_cast
+from hcu_quant_plugin.kernels.grouped_channel_fp8_triton import channel_gemm
 
 
 def cast(x):
