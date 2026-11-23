@@ -1,0 +1,39 @@
+version: 1
+hosts:
+  deepinfer:
+    artifacts: /opt/deepinfer-hcu/artifacts
+    physical_device_count: 8
+    tilelang_backend: triton
+    grouped_gemm_backend: triton
+    allow_cuda_graph: true
+ops:
+  flash_attn.cute.interface._flash_attn_fwd: torch
+  tilelang_ops.batch_downsample_tl: triton
+
+# Read by generate.py before runtime installation. These settings are
+# environment inputs to the bridge, DeepInfer and AITER.
+x-launch-env:
+  HCU_LIGHTOP_OPS: "1"
+  HCU_NATIVE_FLASHMLA: "1"
+  DEEPINFER_USE_NEXTN_DECODE: "0"
+  DEEPINFER_EXPERT_REARRANGEMENT_STEP_INTERVAL: "0"
+  DEEPINFER_OVERRIDE_NUM_EXTRA_EXPERTS: "0"
+  DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE: compact
+  DEEPINFER_YOCO_PREFILL_KEEP_TOKENS: "128"
+  DEEPINFER_PREFILL_STORE_EXTRA_STATE: "1"
+  AITER_CODE_OBJECT_VERSION: "5"
+
+# Overrides for the text-generation presets, applied before workers start.
+x-presets:
+  dspark: &dspark
+    DEEPINFER_USE_NEXTN_DECODE: "5"
+    DEEPINFER_ENABLE_MTP_VARLEN: "0"
+    DEEPINFER_ENFORCE_EAGER: "0"
+    DEEPINFER_DFLASH_ENFORCE_EAGER: "0"
+    DEEPINFER_CUDAGRAPH_BATCH_SIZE_INTERVAL: "6"
+    DEEPINFER_DFLASH_CUDAGRAPH_BATCH_SIZE_INTERVAL: "2"
+  eplb:
+    <<: *dspark
+    DEEPINFER_EXPERT_REARRANGEMENT_STEP_INTERVAL: "256"
+    DEEPINFER_EXPERT_COUNT_WINDOW_SIZE: "64"
+    DEEPINFER_OVERRIDE_NUM_EXTRA_EXPERTS: "8"
