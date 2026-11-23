@@ -55,7 +55,7 @@ def _install(config=None):
     original_grouped = mlp._grouped_gemm
     original_einsum = deep_gemm.fp8_einsum
     original_moe_forward = mlp.DeepseekMoE.forward
-    if config.decode_backend == 'masked_ll':
+    if config.decode_backend in ('masked_ll', 'megamoe'):
         expected_nextn = 5 if config.enable_dspark else 0
         if envs.DEEPINFER_USE_NEXTN_DECODE != expected_nextn:
             raise ValueError(f'This plugin policy requires NEXTN={expected_nextn}')
@@ -67,7 +67,16 @@ def _install(config=None):
         if hashlib.sha256(Path(mlp.__file__).read_bytes()).hexdigest() != '2541bcc83b178a9e2f18b387b301d60111d6d603e18e2d31df38196b03d290dd':
             raise RuntimeError('masked_ll requires the qualified DeepInfer MoE source pin')
 
+    if config.moe_backend == 'megamoe':
+        from hcu_quant_plugin.integrations.megamoe import install as install_megamoe
+
+        install_megamoe()
+
     def moe_forward(layer, hidden_states, hidden_states_bf16, input_metadata):
+        if config.moe_backend == 'megamoe':
+            from hcu_quant_plugin.models.deepseek_v41.methods.megamoe import forward
+
+            return forward(layer, hidden_states_bf16, input_metadata)
         if config.prefill_backend == 'sglang' and input_metadata.is_prompt:
             from hcu_quant_plugin.models.deepseek_v41.methods.normal_prefill import forward as normal_forward
 

@@ -4,6 +4,8 @@
 
 | 记录 | 内容 |
 |---|---|
+| [2026-11-23 共享 adapter 接口](2026-11-23-shared-adapter.md) | MegaMoE 实跑来源、当前代码与验证范围 |
+| [2026-11-02 FP8 MegaMoE](2026-11-02-fp8-megamoe.md) | pack5、Graph 参数修复和 CP 诊断 |
 | [2026-11-01 动态专家计数](2026-11-01-dynamic-expert-count.md) | Normal prefill 接收长度特化的候选修复与验证范围 |
 | [2026-10-28 DSpark](2026-10-28-dspark.md) | 缓存、bounded replay、greedy/generic Graph与完整精度/接受率/性能 |
 | [v47 实现说明](v47-implementation-notes.md) | 保留原 README 中的阶段接入、候选路径和历史说明 |

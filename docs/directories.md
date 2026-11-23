@@ -22,6 +22,7 @@ hcu-deepinfer-plugin/
 ├── probe_channel_runtime.py     现有手动探针
 ├── docs/                        操作手册、架构与仓库规范
 │   └── history/                 适配过程、实验和版本记录
+├── tools/                       独立 MegaMoE wheel 构建与依赖检查
 ├── ci/                          CPU lint 实现
 ├── .github/workflows/           GitHub CI 配方
 ├── licenses/                    继承源码许可
