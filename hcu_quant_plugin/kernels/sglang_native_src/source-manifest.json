@@ -34,7 +34,15 @@
     "include/sgl_kernel/speculative/eagle.cuh": "3ecebf712701d0f9bc9500cfa54b11e149f7e729e4c1593ac5d3de5e74b2f06c",
     "include/sgl_kernel/speculative/ngram.cuh": "1fc0eea1eed7b9e09b66ea02237c36544242cbf7667d73a5ad5caf5137e0c93d",
     "include/sgl_kernel/speculative/sampling.cuh": "5dc446636f189325f4c6f5588ebe02f77c50d3e8dc453f6d13f79d7abd2e6e7d",
-    "rope_fp4.cuh": "8615206c6dade7830de17d5edb015c78e581fd14a6859d7e6c5d8e3e7fc646fc"
+    "rope_fp4.cuh": "8615206c6dade7830de17d5edb015c78e581fd14a6859d7e6c5d8e3e7fc646fc",
+    "c2_reference.cuh": "251c1f6c9f0d752b42dabfea2523b9c64f40403151139f121b434ddb20a5faed",
+    "c2_owned.cuh": "bd3837c78fe791ec38a8af2df00c5e67ec522cffff9f77e18625941235f6779d"
   },
-  "rope_fp4_adaptation": "Unchanged device helpers/kernel from aot/csrc/elementwise/rope_fp4.hip; Torch host ABI replaced with TVM-FFI host wrapper."
+  "rope_fp4_adaptation": "Unchanged device helpers/kernel from aot/csrc/elementwise/rope_fp4.hip; Torch host ABI replaced with TVM-FFI host wrapper.",
+  "c2_owned": {
+    "reference": "python/sglang/kernels/jit/csrc/deepseek_v4/c2.cuh @ bdb08e8",
+    "reference_sha256": "251c1f6c9f0d752b42dabfea2523b9c64f40403151139f121b434ddb20a5faed",
+    "math": "Copied pooling, BF16-rounding, RMSNorm, RoPE and quantization body unchanged",
+    "adaptations": "DeepInfer strided score/latent state ring, compact prefill/CP reverse index, logical cache block addressing, separate state commit before decode/after prefill"
+  }
 }

@@ -2,37 +2,9 @@
 import sys
 import torch
 import triton
-import triton.language as tl
+from .topk_bridge_triton import _scores, _ordered
 
 _ORIGINAL = None
-
-
-@triton.jit
-def _scores(X, L, Y, Flags, WIDTH: tl.constexpr, XS: tl.constexpr,
-            K: tl.constexpr, NT: tl.constexpr, BLOCK: tl.constexpr):
-    row = tl.program_id(0).to(tl.int64)
-    tile = tl.program_id(1)
-    col = tile * BLOCK + tl.arange(0, BLOCK)
-    length = tl.load(L + row)
-    x = tl.load(X + row * XS + col, col < WIDTH, other=0).to(tl.float32)
-    bad = tl.sum(((x != x) & (col < WIDTH) & (col < length) & (length > K)).to(tl.int32), 0)
-    tl.store(Flags + row * NT + tile, (bad == 0) & (length >= 0) & (length <= WIDTH))
-    tl.store(Y + row * WIDTH + col, tl.where(length <= K, 0., x), col < WIDTH)
-
-
-@triton.jit
-def _ordered(I, O, Offset, WIDTH: tl.constexpr, K: tl.constexpr,
-             HAS_OFFSET: tl.constexpr, FILL: tl.constexpr, OS: tl.constexpr,
-             BLOCK: tl.constexpr):
-    row = tl.program_id(0).to(tl.int64)
-    col = tl.arange(0, BLOCK)
-    index = tl.load(I + row * K + col, col < K, other=-1)
-    key = tl.where(index >= 0, tl.minimum(index, WIDTH - 1), WIDTH)
-    key = tl.sort(key, descending=False)
-    mapped = key.to(tl.int64)
-    if HAS_OFFSET:
-        mapped += tl.load(Offset + row).to(tl.int64)
-    tl.store(O + row * OS + col, tl.where(key < WIDTH, mapped, FILL), col < K)
 
 
 def topk(input, topk, sorted=False, begin=None, end=None, indices_type=torch.int64,
@@ -44,7 +16,7 @@ def topk(input, topk, sorted=False, begin=None, end=None, indices_type=torch.int
         return _ORIGINAL(input, topk, sorted, begin, end, indices_type, sorted_index, hint,
                          output_idx, output_idx_offset, idx_oob_fill_value, value_oob_fill_value,
                          return_value, abort_when_nan_found)
-    from kernels.deepselect import _aligned
+    from hcu_adapter.kernels.deepselect_emu import _aligned
     from lightop.fuse_topk_transform import topk_transform_ragged_v2
 
     if (input.ndim != 2 or input.stride(-1) != 1 or not input.is_cuda
@@ -77,17 +49,3 @@ def topk(input, topk, sorted=False, begin=None, end=None, indices_type=torch.int
                      width, topk, output_idx_offset is not None, idx_oob_fill_value,
                      output_idx.stride(0), triton.next_power_of_2(topk), num_warps=4)
     return None, output_idx
-
-
-def install():
-    global _ORIGINAL
-    from deep_select import interface
-
-    if _ORIGINAL is not None:
-        return
-    _ORIGINAL = interface.topk
-    if _ORIGINAL.__module__ != 'kernels.lightop_ops':
-        raise RuntimeError('Top-k bridge requires the qualified LightOp provider')
-    for name, module in list(sys.modules.items()):
-        if name.startswith(('deepinfer.', 'deep_select')) and getattr(module, 'topk', None) is _ORIGINAL:
-            module.topk = topk

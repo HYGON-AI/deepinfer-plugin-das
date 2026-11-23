@@ -2,7 +2,7 @@
 
 DeepInfer 在 HCU 上的 DeepSeek-V4.1 channel-FP8 模型插件。仓库包含实际运行时代码，Python 包名保持 `hcu_quant_plugin`；本地旧目录名 `hcu-deepinfer-quant-plugin` 不影响导入。
 
-插件在固定 DeepInfer + HCU adapter + vendor 组合上提供 channel-FP8 直接加载、SGLang 对齐的模型执行路径、原生 KV 页与 bounded replay。HCU 平台兼容由独立 adapter 提供；本仓当前不是可单独 `pip install` 的完整推理环境，也没有 HTTP serving 入口。
+插件在固定 DeepInfer + HCU adapter + vendor 组合上提供 channel-FP8 直接加载、SGLang 对齐的模型执行路径、原生 KV 页与 bounded replay。HCU 平台兼容由独立 adapter 提供；本仓可通过 `pip install -e . --no-deps` 安装插件包；固定的 DeepInfer、adapter、Torch 和 vendor 依赖须另外准备，没有 HTTP serving 入口。
 
 ## 使用入口
 
@@ -20,6 +20,13 @@ DeepInfer 在 HCU 上的 DeepSeek-V4.1 channel-FP8 模型插件。仓库包含�
 | 查看适配过程与实验记录 | [历史目录](docs/history/README.md) |
 | 查继承源码和许可 | [来源记录](docs/sources.md)、[第三方声明](THIRD_PARTY_NOTICES.md) |
 
-## 文档参考
+## 运行时代码入口
 
-文档组织和组合治理参考 [Sherlolo/hcu-sglang-plugin](https://github.com/Sherlolo/hcu-sglang-plugin/tree/7b1a7f5da393befe2d98718f4f57539a63e1a08f)。
+| 修改目标 | 从这里开始 |
+|---|---|
+| 为每个 worker 注册插件 | [公开入口](hcu_quant_plugin/__init__.py)、[engine 导入钩子](hcu_quant_plugin/bootstrap.py) |
+| 选择 DeepEP 或 MegaMoE、配置 target/draft | [ChannelFP8Config](hcu_quant_plugin/config.py) |
+| 跟踪模型加载及绑定 | [安装顺序](hcu_quant_plugin/models/deepseek_v41/hooks.py)、[共享 adapter 登记](hcu_quant_plugin/integrations/bindings.py) |
+| 检查 MegaMoE 权重、通信与 EPLB | [框架接入](hcu_quant_plugin/integrations/megamoe.py)、[模型 forward](hcu_quant_plugin/models/deepseek_v41/methods/megamoe.py)、[DTK 调用](hcu_quant_plugin/kernels/megamoe_dtk.py) |
+
+当前代码包含 11 月 2 日 CP 实跑工作树中的 FP8 MegaMoE/EPLB 路径，默认策略继续使用原有后端。当前共享 adapter 的整模型验收待执行。[版本与验证范围](docs/history/2026-11-23-shared-adapter.md)

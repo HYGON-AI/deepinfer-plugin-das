@@ -7,7 +7,7 @@
 | [DeepSeek-AI/deepinfer](https://github.com/deepseek-ai/deepinfer/tree/774ce244b87cc0eb8d4b94ab9f5de2ab22049f01) | 774ce244b87cc0eb8d4b94ab9f5de2ab22049f01 | HF配置解析参考、目标接口与加载契约 |
 | [HYGON-AI/sglang-das](https://github.com/HYGON-AI/sglang-das/tree/bdb08e8) | bdb08e8 | 原生JIT源码、Indexer量化及模型边界参照 |
 | [Sherlolo/hcu-sglang-plugin](https://github.com/Sherlolo/hcu-sglang-plugin/tree/7b1a7f5da393befe2d98718f4f57539a63e1a08f) | 7b1a7f5da393befe2d98718f4f57539a63e1a08f | 文档组织、职责/组合/配置/交付方法参考；文档按DeepInfer重写 |
-| 配套 HCU DeepInfer adapter | native-extended-v15 运行快照 | 平台与vendor基线；外部依赖，不随本仓分发 |
+| 配套 HCU DeepInfer adapter | v47 使用 native-extended-v15，MegaMoE CP 使用 adapter-v85；当前共享接口版本见[运行记录](history/2026-11-23-shared-adapter.md) | 平台与 vendor 基线 |
 
 `kernels/sglang_native_src/source-manifest.json` 对34个继承文件逐项登记。其说明明确区分未改设备实现与 `rope_fp4` 的TVM-FFI主机封装适配。`kernels/sglang_indexer_quant.py` 保留Apache-2.0标识和来源说明；`channel_config.py` 基于固定DeepInfer解析器增加channel-FP8格式校验。
 
@@ -22,3 +22,6 @@
 参考库是方法与工具仓，本仓是 DeepInfer 运行时仓，因此使用实际 worker hook 和源码路径接入，不复制 SGLang 插件发现 API、业务包禁止规则或工具/Skill 命令。参考的运行时目录是提案；本仓的当前目录、目标分层及未完成拆分在[目录规范](directories.md)分别说明。
 
 参考库的测试建议按任务采用；本仓遵循用户约束，默认只执行项目 lint，不自行新增单测。命名和缩进等本仓补充规则见[代码约定](code-style.md)。这些文档规则不表示现有运行时代码已经逐项完成整改。
+
+
+EPLB静态副本策略参照固定 `bdb08e8` 的 `srt/eplb/expert_location.py`（`compute_logical_to_rank_dispatch_physical_map`、nearest优先级及公平随机分配）和 `srt/arg_groups/parallel_hook.py`（DeepEP下默认static）。本仓以物理到逻辑布局重建升序副本候选，计算主模型与草稿各布局组的静态映射；未复制SGLang运行时配置或依赖其宿主对象。实现与原参考函数的对拍结果记录在阶段历史中。
