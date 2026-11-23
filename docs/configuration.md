@@ -11,7 +11,7 @@ policy = ChannelFP8Config.sglang_aligned(enable_dspark=False).to_dict()
 
 `ChannelFP8Config()` 的保守默认与 `sglang_aligned()` 不同；不能只传空 JSON 就认为启用了已验收的组合。
 
-| 字段 | 构造器默认 | sglang_aligned(False) |
+| 字段 | 构造器默认 | sglang_aligned(enable_dspark=False) |
 |---|---|---|
 | linear_backend / moe_backend | triton / triton | deepgemm / deepgemm |
 | decode_backend | contiguous | masked_ll |
@@ -27,8 +27,13 @@ policy = ChannelFP8Config.sglang_aligned(enable_dspark=False).to_dict()
 | mhc_draft_backend | existing | existing |
 | packed_decode_inputs | False | True |
 | scale_routed_output | False | True |
+| compressor_bf16_rounding | False | True |
+| expert_dispatch_policy | deepinfer | sglang_static |
+| vision_policy | existing | existing |
+| eplb_stage_maps | False | False |
+| megamoe_max_tokens | 8192 | 8192，仅在 MegaMoE 路径使用 |
 
-配置解析拒绝未知字段；`decode_max_tokens` 为1–128整数。SGLang prefill 需要 native FP8、masked decode、BF16 shared；完整 SGLang mHC 需要 BF16 attention 输入和 SGLang prefill。精确条件以 `__post_init__` 为准。`decode_max_tokens=48` 不是 Graph batch6 的配置，也不替代上游 batch/并行参数。
+配置解析拒绝未知字段；`decode_max_tokens` 为1–128整数。SGLang prefill 需要配套的 BF16 输入、shared expert 和 FP8 实现；DeepEP 配置使用 masked decode，MegaMoE 配置使用独立 target/draft decode；完整 SGLang mHC 需要 BF16 attention 输入和 SGLang prefill。精确条件以 `__post_init__` 为准。`decode_max_tokens=48` 不是 Graph batch6 的配置，也不替代上游 batch/并行参数。
 
 ## 参数所有者
 
@@ -85,11 +90,7 @@ SGLang BF16 attention 路径的主模型 SWA decode/verify 按最新 token 优�
 
 ## 新版 adapter 与功能支持
 
-当前源码要求配套 adapter `d1bbc3cc487fd549de6ae6842b696be45223a847`，基于上游 `2f4df1a` 加目录规范化。
-此前冻结 v75（adapter `341c60b`）完成四组精度/功能与接受率验证，但最终性能采集未完成；
-当前源码又做了数值实现归档，只有本地 lint 结果，仍待配套 GPU 回归。
-不同时把旧、新 adapter 放入 PYTHONPATH。Engram FP8 权重融合恢复归本 plugin 的
-`kernels/indexed_fp8_restore_triton.py`。版本证据见[本轮整理记录](history/2026-10-29-component-normalization.md)。
+运行环境固定一份共享 adapter。版本、装配入口和历史快照见[安装说明](installation.md)。Engram FP8 权重恢复由本仓 `kernels/indexed_fp8_restore_triton.py` 提供。
 
 DSpark 变长验证沿用上游置信度调度，EPLB 沿用上游负载统计和专家重排。plugin 在加载后及真实 shuffle 后刷新量化权重引用与静态副本映射，保持 Graph 使用的地址稳定。模型、配置、验证范围及原始结果见[迁移与功能验收记录](history/2026-10-28-upstream-features.md)。
 
@@ -192,3 +193,26 @@ BF16 Q/K in place. Unsupported tensor layouts use the existing Torch rotary
 implementation. This option is explicit; `existing` remains the default.
 The implementation and measured scope are recorded in the
 [performance follow-up](history/2026-11-02-cp-vision-performance.md).
+
+
+## FP8 MegaMoE 与 EPLB
+
+对齐工厂默认使用 DeepGEMM 和 DeepEP。11 月 2 日的 CP 配方显式选择独立 HCU MegaMoE，并同时启用 DSpark、视觉融合和 EPLB 映射暂存：
+
+```python
+from dataclasses import replace
+from hcu_quant_plugin.config import ChannelFP8Config
+
+policy = replace(
+    ChannelFP8Config.sglang_aligned(enable_dspark=True, moe_backend="megamoe"),
+    vision_policy="sglang_bf16_fused",
+    eplb_stage_maps=True,
+)
+```
+
+将 `policy.to_dict()` 序列化到 `HCU_QUANT_CONTEXT`。是否实际发生专家重排由 DeepInfer 的 `DEEPINFER_EXPERT_REARRANGEMENT_STEP_INTERVAL` 等字段控制。启用重排时按上面的 DSpark/EPLB 配置设置冗余专家和计数窗口。
+
+- **计算与权重。** 主模型和草稿模型都使用 MegaMoE decode。路由专家使用 channel-FP8、按 token 量化和 pack5 权重，shared expert 单独计算，合并时应用 routed scale。EPLB 在实际权重和 scale 的存储上重排。
+- **通信容量。** 单节点 EP8 使用 vendor `normal` 后端。`megamoe_max_tokens` 默认 8192，需覆盖每 rank 的 prefill 上限与 `decode_max_tokens`。decode 单独分配对称缓冲区，对齐工厂容量为 48，供预热、捕获和重放使用。`K3_USE_ASM_TAIL_REDUCE` 缺省为 0。
+- **依赖。** 在目标 Python 3.12 环境运行 `python tools/megamoe_preflight.py --output preflight.json` 核对 native 模块和 provider 源码。K1/K3 必须提供 `graph_parameter_updates=True`，以便复用 scratch 时按层重放参数更新。缺失该能力时安装应报错。
+- **回退。** 在新 worker 中选用原有 DeepEP 配置。当前组合的 CP/DP、Graph 重放、性能与精度待实测。[历史验证范围](history/2026-11-23-shared-adapter.md)

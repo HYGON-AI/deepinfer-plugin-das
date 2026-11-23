@@ -7,8 +7,8 @@ import time
 
 
 def _write_report(report):
-    from hcu_adapter.registry import overrides
-    report["adapter_overrides"] = overrides()
+    from hcu_quant_plugin.integrations.bindings import adapter_registry
+    report["adapter_overrides"] = adapter_registry().overrides()
     template = os.environ.get('HCU_QUANT_REPORT')
     if not template:
         raise RuntimeError('Explicit HCU_QUANT_REPORT is required for experimental quantization')
@@ -159,7 +159,7 @@ def _bind_model(model, config):
                 'native_cache_contract': draft_contract,
                 'status': 'candidate', 'draft_layers': 3, 'max_proposals': 5,
                 'target_layer_ids': list(draft.target_layer_ids),
-                'target_decode_backend': 'masked_ll',
+                'target_decode_backend': config.decode_backend,
                 'draft_decode_backend': config.draft_decode_backend,
                 'draft_experts': draft_moes[0].num_physical_experts, 'draft_topk': 3,
                 'buffer_policy': 'One target LL allocation. Draft physical expert IDs map into each target rank prefix; inactive routes and expert rows remain masked. Physical capacity includes EPLB replicas.',
@@ -247,6 +247,19 @@ def _bind_model(model, config):
             'free_bytes': torch.cuda.mem_get_info()[0],
         }
         report.update(complete=False, phase='prepare_decode_communication')
+        if config.moe_backend == 'megamoe':
+            from hcu_quant_plugin.integrations.megamoe import prepare
+
+            report['megamoe'] = prepare(model, config)
+            report['native_grouped_status'] = 'Not selected; standalone MegaMoE candidate'
+            report['moe_activation_contract'] = 'BF16 to per-token FP8 for both prefill and decode'
+            report['moe_layout'] = 'Standalone MegaMoE unified pack5, expert-major; channel FP32 scales'
+            report['gemm_math'] = {'moe': 'megamoe.fp8_w8a8_mega_moe, normal backend',
+                                  'linear': 'deepgemm.fp8_gemm'}
+            report['prefill_policy']['backend'] = 'megamoe'
+            report['routed_scaling']['placement'] = 'after MegaMoE combine, fused with shared addition'
+            if config.enable_dspark:
+                report['dspark']['buffer_policy'] = 'Separate target/draft symmetric buffers, including EPLB replicas'
         _write_report(report)
         if config.decode_backend == 'masked_ll':
             from hcu_quant_plugin.kernels import masked_decode

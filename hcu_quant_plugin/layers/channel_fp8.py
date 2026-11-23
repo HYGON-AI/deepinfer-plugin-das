@@ -64,7 +64,7 @@ class ChannelFP8LinearMethod:
 
 class ChannelFP8MoEMethod:
     def __init__(self, backend='triton'):
-        if backend not in ('triton', 'deepgemm'):
+        if backend not in ('triton', 'deepgemm', 'megamoe'):
             raise ValueError('Unsupported channel-FP8 MoE backend')
         self.backend = backend
 
@@ -82,6 +82,10 @@ class ChannelFP8MoEMethod:
                 weight.data = pack_weight(weight, weight.sf)
                 records[name].update(backend='deepgemm', packed_shape=list(weight.sf.hcu_pair32_shape),
                                      packing_host_enqueue_seconds=time.perf_counter() - started)
+        if self.backend == 'megamoe':
+            from hcu_quant_plugin.kernels.megamoe_dtk import pack_weights
+
+            records['megamoe'] = pack_weights(layer.gate_up_proj_weight, layer.down_proj_weight)
         layer.use_fp4_weight = False
         layer.mma_type = 'fp8xfp8'
         layer._hcu_channel_method = self

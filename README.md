@@ -20,6 +20,13 @@ DeepInfer 在 HCU 上的 DeepSeek-V4.1 channel-FP8 模型插件。仓库包含�
 | 查看适配过程与实验记录 | [历史目录](docs/history/README.md) |
 | 查继承源码和许可 | [来源记录](docs/sources.md)、[第三方声明](THIRD_PARTY_NOTICES.md) |
 
-## 结构参考
+## 运行时代码入口
 
-按 [maxiaobetter/sglang-plugin-das](https://github.com/maxiaobetter/sglang-plugin-das/tree/c1673ae347794e615d397d06e33debb97e241b75) 的轻量注册、模型 hooks/methods 和层实现分工组织。DeepInfer 使用显式 `hcu_quant_plugin.register()` 和既有 worker hook，不声明 SGLang entry point。详见[第一阶段](docs/history/2026-11-02-model-layer-layout.md)与[模型策略迁移](docs/history/2026-11-02-model-methods-layout.md)。
+| 修改目标 | 从这里开始 |
+|---|---|
+| 为每个 worker 注册插件 | [公开入口](hcu_quant_plugin/__init__.py)、[engine 导入钩子](hcu_quant_plugin/bootstrap.py) |
+| 选择 DeepEP 或 MegaMoE、配置 target/draft | [ChannelFP8Config](hcu_quant_plugin/config.py) |
+| 跟踪模型加载及绑定 | [安装顺序](hcu_quant_plugin/models/deepseek_v41/hooks.py)、[共享 adapter 登记](hcu_quant_plugin/integrations/bindings.py) |
+| 检查 MegaMoE 权重、通信与 EPLB | [框架接入](hcu_quant_plugin/integrations/megamoe.py)、[模型 forward](hcu_quant_plugin/models/deepseek_v41/methods/megamoe.py)、[DTK 调用](hcu_quant_plugin/kernels/megamoe_dtk.py) |
+
+当前代码包含 11 月 2 日 CP 实跑工作树中的 FP8 MegaMoE/EPLB 路径，默认策略继续使用原有后端。当前共享 adapter 的整模型验收待执行。[版本与验证范围](docs/history/2026-11-23-shared-adapter.md)
