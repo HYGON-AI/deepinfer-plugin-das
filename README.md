@@ -4,7 +4,7 @@
 
 共享 adapter 负责运行环境接入，本插件负责模型权重加载和模型执行策略。
 
-**Base、DSpark 和 DSpark + EPLB 均已完成真实文本生成。** 启用 EPLB 时，主模型和草稿模型完成了专家重排，重排后继续完成了新的生成请求。
+**DeepInfer `a679bb8` 已跑通 Base、DSpark、DSpark + EPLB 和 Vision。** 三种生成模式均完成了真实文本请求。启用 EPLB 时，主模型和草稿模型完成专家重排，随后继续生成。Vision 完成了单图和双图问答，交换图片顺序后，答案随第二张图变化。[配套运行环境](docs/installation.md#运行环境)
 
 ## 快速开始：用 Base 生成一段文本
 

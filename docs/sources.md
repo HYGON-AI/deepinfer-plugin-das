@@ -4,7 +4,8 @@
 
 | 来源 | 版本 | 使用范围 |
 |---|---|---|
-| [DeepSeek-AI/deepinfer](https://github.com/deepseek-ai/deepinfer/tree/774ce244b87cc0eb8d4b94ab9f5de2ab22049f01) | 774ce244b87cc0eb8d4b94ab9f5de2ab22049f01 | HF配置解析参考、目标接口与加载契约 |
+| [DeepSeek-AI/DeepInfer](https://github.com/deepseek-ai/DeepInfer/tree/774ce244b87cc0eb8d4b94ab9f5de2ab22049f01) | 774ce244b87cc0eb8d4b94ab9f5de2ab22049f01 | HF 配置解析参考、加载接口和原生扩展构建基线 |
+| [DeepSeek-AI/DeepInfer](https://github.com/deepseek-ai/DeepInfer/tree/a679bb86ce36e883a98a97733492b686e5b9a08e) | a679bb86ce36e883a98a97733492b686e5b9a08e | 当前实跑基线，覆盖 Base、DSpark、DSpark + EPLB 和 Vision |
 | [HYGON-AI/sglang-das](https://github.com/HYGON-AI/sglang-das/tree/bdb08e8) | bdb08e8 | 原生JIT源码、Indexer量化及模型边界参照 |
 | [Sherlolo/hcu-sglang-plugin](https://github.com/Sherlolo/hcu-sglang-plugin/tree/7b1a7f5da393befe2d98718f4f57539a63e1a08f) | 7b1a7f5da393befe2d98718f4f57539a63e1a08f | 文档组织、职责/组合/配置/交付方法参考；文档按DeepInfer重写 |
 | 配套 HCU DeepInfer adapter | v47 使用 native-extended-v15，MegaMoE CP 使用 adapter-v85；当前共享接口版本见[运行记录](history/2026-11-23-shared-adapter.md) | 平台与 vendor 基线 |
