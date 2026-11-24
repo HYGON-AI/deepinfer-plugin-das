@@ -42,6 +42,30 @@ MODEL=/models/DeepSeek-V4.1-Flash-Channel-FP8
 
 要观察专家重排，见[启动与日志检查](docs/installation.md#检查接入是否生效)。
 
+## Vision 图文问答
+
+Base 已跑通单图和双图问答。沿用 Base 的模型和配置，在 [generate.py](examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/generate.py) 初始化 `llm` 后，用下面的代码替换 `try` 中的文本生成逻辑。
+
+```python
+from pathlib import Path
+
+from PIL import Image
+
+image_path = Path("/path/to/food.jpg")
+with Image.open(image_path) as image:
+    image_size = image.size
+
+outputs = llm.generate(
+    prompts=["<｜deepseek_image｜>\nQuestion: What food is shown?\nAnswer: The food is"],
+    sampling_params=SamplingParams(temperature=0, max_tokens=16, seq_seed=0, first_n_token_no_eos=1),
+    use_tqdm=False,
+    multi_modal_data=[{"image_bytes": [image_path.read_bytes()], "image_sizes": [image_size]}],
+)
+print(outputs[0])
+```
+
+运行 Base 启动脚本即可输出答案。每张图对应一个 `<｜deepseek_image｜>` 占位符。传入多张图时，按占位符出现的顺序填写 `image_bytes` 和 `image_sizes`，尺寸用 `(宽, 高)`。
+
 ## 双机启动
 
 三种模式共用同一套双机启动参数。[双机启动说明](docs/installation.md#双机启动)
