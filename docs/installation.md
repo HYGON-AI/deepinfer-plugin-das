@@ -6,7 +6,7 @@
 
 使用配套的 DeepInfer 运行镜像和 DeepSeek-V4.1-Flash-Channel-FP8 checkpoint。镜像提供 adapter 和运行时依赖。双机部署需安装支持 DeepInfer 外部 worker 的 adapter。上游源码基线见[来源与许可](sources.md)。
 
-当前功能实测使用 DeepInfer `a679bb8` 和 adapter `c12108f`，沿用配套的 HCU DeepEP 与为 `774ce244` 构建的原生扩展。[DeepInfer 框架仓](https://github.com/HYGON-AI/deepinfer-das) · [adapter 适配](https://github.com/HYGON-AI/adapter-das/pull/171)
+当前功能实测使用 DeepInfer `a679bb8` 和 adapter `c12108f`，沿用配套的 HCU DeepEP 与为 `774ce244` 构建的原生扩展。`release/sglang_v0.5.22` 的合入提交 `c172805` 与实测 adapter 的源码一致。[DeepInfer 框架仓](https://github.com/HYGON-AI/deepinfer-das) · [adapter 适配](https://github.com/HYGON-AI/adapter-das/pull/171)
 
 ## 选择配套 adapter
 
@@ -36,7 +36,7 @@ export HCU_QUANT_CONTEXT="$(python3 -c 'import json; from hcu_quant_plugin.confi
 
 ## 双机启动
 
-两端使用相同的模式、checkpoint 和生成参数。双机入口的运行时兼容要求见 [adapter 说明](https://github.com/maxiaobetter/adapter-das-fork/blob/c12108f43f3504dd62f380a6d567482dc70b4142/docs/frameworks/deepinfer.md#双机-cp8ep8engram8)。
+两端使用相同的模式、checkpoint 和生成参数。双机入口的运行时兼容要求见 [adapter 说明](https://github.com/HYGON-AI/adapter-das/blob/c17280552d8b096b73fcbfa5093e7e08adc18808/docs/frameworks/deepinfer.md#双机-cp8ep8engram8)。
 
 复制示例 YAML，将 `hosts.deepinfer.physical_device_count` 设为 `4`。按需在 `x-node-env` 的 `0`、`1` 项填入各节点的 `NCCL_SOCKET_IFNAME`、`GLOO_SOCKET_IFNAME` 和 `NCCL_IB_HCA`。这些环境变量也可由镜像配置。将 `HCU_CONFIG` 指向部署 YAML。为两个节点指定相同的 `--dist-init-addr`，两端使用不同的 `--node-rank`。主节点须同时开放会合端口和该端口减 50。只有主节点打印模型输出。
 
