@@ -8,7 +8,7 @@
 - **共享 HCU adapter** 将 DeepInfer 接到 DCU 设备、HIP 扩展和公共算子库。
 - **本仓的模型插件** 负责加载逐通道 FP8 权重，为 DeepSeek 的专家层和草稿模型绑定对应实现。启动脚本会注册插件，各个 worker 在加载引擎时完成绑定。
 
-仓库提供三种离线文本生成示例：主模型独立解码（Base）、草稿模型推测解码（DSpark），以及启用专家负载均衡的推测解码（DSpark + EPLB）。三者都使用单机 8 张 gfx938 DCU，上下文并行和专家并行均为 8（CP8/EP8），使用 DeepGEMM 计算专家输出、DeepEP 分发和收集 token。
+仓库提供三种离线文本生成示例：主模型独立解码（Base）、草稿模型推测解码（DSpark），以及启用专家负载均衡的推测解码（DSpark + EPLB）。三者都使用 8 张 gfx938 DCU，支持单机八卡和配置了 DeepEP MNVL 的双机四卡。两种部署均为 CP8/EP8，使用 DeepGEMM 计算专家输出、DeepEP 分发和收集 token。
 
 ## 快速开始：用 Base 生成一段文本
 
@@ -46,6 +46,17 @@ MODEL=/models/DeepSeek-V4.1-Flash-Channel-FP8
 
 单个短请求通常走不到重排周期。要观察实际重排，在上述命令末尾加 `--repeat 256`，让同一引擎连续处理请求。DeepInfer 的 INFO 日志中出现 `[EPLB] rearranged:` 时，可以看到本次重排的负载统计和耗时。
 
+## 双机四卡运行
+
+两台机器分别安装带双机 DeepInfer bridge 的 HCU adapter 0.5.22 和本插件，使用相同的模型和模式。复制示例 YAML，将 `hosts.deepinfer.physical_device_count` 设为 4，可按节点填写 `x-node-env` 的网卡参数。两台机器使用相同的 `--dist-init-addr`，分别指定 `--node-rank 0` 和 `--node-rank 1`，脚本在各节点启动四个 worker。
+
+```bash
+HCU_CONFIG=/path/to/two-node.yaml ./deepinfer-deepseek-v4.1-flash-channel-fp8-cp8-ep8-base.sh \
+  --model-path "$MODEL" --node-rank "$NODE_RANK" --dist-init-addr "$DIST_INIT_ADDR"
+```
+
+DSpark 和 EPLB 脚本接受相同的双机参数。双机环境和网卡配置见 [安装说明](docs/installation.md#双机-cp8ep8)。
+
 ## 配置与运行报告
 
 三个脚本共用[生成入口](examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/generate.py)和[配置文件](examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/hcu_adapter.yaml)。调整 HIP 扩展目录时修改 YAML 的 `hosts.deepinfer.artifacts`；调整草稿提议或专家重排的运行参数时查看 `x-presets`。各模式支持的参数组合见[配置说明](docs/configuration.md)。
@@ -56,7 +67,7 @@ MODEL=/models/DeepSeek-V4.1-Flash-Channel-FP8
 HCU_CONFIG=/path/to/custom.yaml ./deepinfer-deepseek-v4.1-flash-channel-fp8-cp8-ep8-dspark.sh --model-path "$MODEL"
 ```
 
-每个 worker 将插件加载报告写入当前工作目录下的 `outputs/deepseek-v41-flash/quant-{pid}.json`。`config` 记录模型策略，`bound` 记录已绑定的模型层。比较两次启动时，可用 `--report-dir` 分别指定报告目录。排查模型加载或算子绑定问题见[排障指南](docs/troubleshooting.md)。
+每个 worker 将插件加载报告写入当前工作目录下的 `outputs/deepseek-v41-flash/`。单机文件名包含 PID，双机还包含全局 rank。`config` 记录模型策略，`bound` 记录已绑定的模型层。比较两次启动时，可用 `--report-dir` 分别指定报告目录。排查模型加载或算子绑定问题见[排障指南](docs/troubleshooting.md)。
 
 ## 仓库导航
 

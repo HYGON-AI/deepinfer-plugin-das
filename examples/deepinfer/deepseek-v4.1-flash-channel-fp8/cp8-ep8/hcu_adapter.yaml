@@ -23,6 +23,19 @@ x-launch-env:
   DEEPINFER_PREFILL_STORE_EXTRA_STATE: "1"
   AITER_CODE_OBJECT_VERSION: "5"
 
+# Only exported for a two-node launch.
+x-two-node-env:
+  NCCL_CUMEM_ENABLE: "0"
+  DEEP_EP_NORMAL_MNVL: "1"
+  ROCSHMEM_IPC_MNVL: "1"
+  ROCSHMEM_IPC_MNVL_NPES: "16"
+  HIP_GRAPH_ACCUMULATE_DISPATCH: "0"
+
+# Add the local NCCL_SOCKET_IFNAME, GLOO_SOCKET_IFNAME and NCCL_IB_HCA if needed.
+x-node-env:
+  0: {}
+  1: {}
+
 # Overrides for the text-generation presets, applied before workers start.
 x-presets:
   dspark: &dspark

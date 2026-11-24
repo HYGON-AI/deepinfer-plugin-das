@@ -7,7 +7,7 @@
 | 项目 | 配套版本 / 状态 |
 |---|---|
 | DeepInfer | 774ce244b87cc0eb8d4b94ab9f5de2ab22049f01 |
-| adapter | 共享 adapter `23d18bb`，整模型回归待执行 |
+| adapter | 单机沿用共享 adapter 接口。双机需包含 `install_distributed_workers()` 的 0.5.22 release adapter |
 | Python / Torch | Python3.12、DTK HIP Torch2.11 环境 |
 | DeepGEMM / LightOp / FlashMLA | c9ec7b8 / b2f8c9d / 1287a01 配套构建 |
 | AITER mHC | 已验证 code-object-v5 构建 |
@@ -43,6 +43,14 @@ export HCU_QUANT_CONTEXT="$(python3 -c 'import json; from hcu_quant_plugin.confi
 ```
 
 另外按 [配置说明](configuration.md) 设置已核验 loader 的 `HCU_QUANT_LOADER_SHA256`、adapter 原生路径开关、NEXTN0或DSpark NEXTN5、bounded replay 与 AITER 参数。合格 AITER 构建的目录不能用空的新缓存目录代替。不要重新安装共享依赖来掩盖源码/模块来源冲突。
+
+## 双机 CP8/EP8
+
+两台节点各暴露四张 gfx938 DCU。双机入口要求固定 DeepInfer 版本和 DTK2610 / CPython 3.12 的 DeepEP `g0aee8c` MNVL 构建。两台节点使用相同的模式、checkpoint、生成参数和适配库。
+
+复制示例 YAML，将 `hosts.deepinfer.physical_device_count` 设为 `4`。按需在 `x-node-env` 的 `0`、`1` 项填入各节点的 `NCCL_SOCKET_IFNAME`、`GLOO_SOCKET_IFNAME` 和 `NCCL_IB_HCA`。这些环境变量也可由镜像配置。将 `HCU_CONFIG` 指向部署 YAML。为两个节点指定相同的 `--dist-init-addr`，两端使用不同的 `--node-rank`。主节点须同时开放会合端口和该端口减 50。只有主节点打印模型输出。
+
+三个脚本接受可重复的 `--prompt`。要观察 EPLB 实际重排，可添加 `--max-new-tokens 400 --ignore-eos`，并检查主节点日志中的 `[EPLB] rearranged:`。
 
 ## 启动器装配片段
 
