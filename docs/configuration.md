@@ -53,13 +53,13 @@ policy = ChannelFP8Config.sglang_aligned(enable_dspark=False).to_dict()
 
 ## 支持范围
 
-原生缓存 + bounded replay支持target-only（NEXTN0、enable_dspark=False）及固定五提议DSpark（NEXTN5、enable_dspark=True）；v65 验收时 EPLB expert rearrangement 保持关闭；v67与新adapter组合已通过变长验证及EPLB整模型回归，范围见本页末尾。DSpark配置：
+原生缓存和 bounded replay 支持 Base 与固定提议数的 DSpark。Base 使用 `DEEPINFER_USE_NEXTN_DECODE=0`，DSpark 的插件配置如下。
 
 ```python
 policy = ChannelFP8Config.sglang_aligned(enable_dspark=True).to_dict()
 ```
 
-该工厂启用draft masked low-latency与SGLang draft mHC。验证配方还设置 `DEEPINFER_ENABLE_MTP_VARLEN=0`、`DEEPINFER_ENFORCE_EAGER=0`、`DEEPINFER_DFLASH_ENFORCE_EAGER=0`、target Graph interval6、draft Graph interval2；prefill使用compact128和extra state。只有全greedy、无force_topk请求走新argmax/相等验证；随机采样保留原采样实现及Graph。
+该工厂启用 draft masked low-latency 与 SGLang draft mHC。固定提议数和 Graph 参数见[示例配置](../examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/hcu_adapter.yaml)。全 greedy 且无 force_topk 的请求使用 argmax 与相等验证。随机采样保留原采样实现及 Graph。
 
 
 ## 新增配置与状态生命周期
@@ -80,7 +80,7 @@ policy = ChannelFP8Config.sglang_aligned(enable_dspark=True).to_dict()
 
 `scale_routed_output` 仅用于组合 SGLang MoE 策略。在模型准备时保存每层 routed scaling factor，gate 使用单位缩放；normal prefill 与 masked decode 都在 DeepEP combine 后应用缩放，有共享专家时通过 `shared.add_(routed, alpha=scale)` 完成。该顺序影响 BF16 舍入，不能用先缩放 gate 权重等价替换。构造器默认 False 保留原位置，sglang_aligned 工厂启用；target 与 DSpark draft 一同处理，模型准备之后不支持热切换。该顺序已纳入v65及v67组合回归，具体同前缀数值证据见历史记录。
 
-`compressor_bf16_rounding`（默认false，组合策略启用）对齐固定HCU SGLang的C2投影：BF16输入/权重的GEMM先产生BF16结果，再暴露FP32张量供压缩使用。仅选中C2的current/shared-hidden投影；不修改路由器、mHC或其他FP32输出。加载后、Graph捕获前绑定，关闭时保留既有投影。对应参考为bdb08e8的`linear_bf16_fp32._linear_bf16_fp32_cublas`；其他参考后端需重新核验。v59已通过CP8EP8和DP8EP8整模型回归；详细成绩和剩余差异见阶段记录。
+`compressor_bf16_rounding`（默认false，组合策略启用）对齐固定HCU SGLang的C2投影：BF16输入/权重的GEMM先产生BF16结果，再暴露FP32张量供压缩使用。仅选中C2的current/shared-hidden投影；不修改路由器、mHC或其他FP32输出。加载后、Graph捕获前绑定，关闭时保留既有投影。对应参考为bdb08e8的`linear_bf16_fp32._linear_bf16_fp32_cublas`；其他参考后端需重新核验。已通过整模型回归。[验收记录](history/2026-10-28-input-acceptance.md)
 
 `attention_backend=sglang_bf16` 的C1/C2 prefill按固定SGLang参考排列索引：压缩项有效扫描前缀在前，随后是有效滑窗项，尾部补-1至128对齐，并传递每个query的扫描长度。保留DeepInfer工作区物理地址，仅用单个Triton算子组合索引与长度；纯SWA及未启用的路径保留原实现。改变的是FlashMLA归约顺序，不能只比较选中位置的集合；该路径已纳入v65及v67整模型回归。
 
@@ -108,13 +108,13 @@ export DEEPINFER_ENFORCE_EAGER=0
 export DEEPINFER_DFLASH_ENFORCE_EAGER=0
 ```
 
-这些是 v73 功能回归使用的上游参数；该组合保留主模型和草稿模型 Graph，变长验证输入为 1～6 行。EPLB 使用 8 个冗余专家，主模型和草稿模型分别为 392、136 个物理专家，重排后刷新静态副本映射。`sglang_aligned` 已选择 `sglang_static`，无需另加副本选择环境变量。并行、Graph bucket、模型和 vendor 配置仍按完整启动配方设置。
+这组参数启用变长验证和 EPLB，并保留主模型和草稿模型的 Graph。`sglang_aligned` 已选择 `sglang_static`，重排后刷新静态副本映射。
 
-单机八卡 CP8EP8、DP8EP8 同时开启两项功能的完整题集均为 109/112，最终答案与 SGLang 参考一致，重复答案 16/16 一致；实际混合长度验证、专家重排及主/草稿 Graph 均已覆盖。完整 token 序列仍可不同。独立性能对照关闭了这两项功能，其计时不能作为上述组合的性能结果。启用新版源码需要显式设置配套 plugin/adapter 路径；验收任务没有替换节点旧默认入口。
+变长 DSpark 与 EPLB 已完成真实生成，覆盖混合长度验证、专家重排以及主模型和草稿模型的 Graph。完整 token 序列仍可能有差异，复测范围见[功能验收记录](history/2026-10-28-upstream-features.md)。
 
 ### C2 原生融合
 
-V4 KV plugin 的 ratio-2 压缩入口使用固定 SGLang C2 数值计算，融合配对、norm、RoPE、量化和缓存写入；DeepInfer 状态环及 CP metadata 由集成层适配。要求 FP32 `[T,1024]` 投影、BF16 norm weight、原生 V4 C2 page size 128、INT32 metadata，以及容纳最大验证窗口加前一 token 的状态环。CP reverse 索引覆盖有效 token，允许短于带 padding 的 gather 投影。v71 已通过 CP8EP8/DP8EP8 的固定完整题集、Graph、变长 DSpark 与 EPLB 验证；独立性能负载已复验，完整题集逐 token 差异归因仍在进行，详细范围见[适配记录](history/2026-10-28-upstream-features.md)。C1 路径不使用 C2 内核。
+V4 KV plugin 的 ratio-2 压缩入口使用固定 SGLang C2 数值计算，融合配对、norm、RoPE、量化和缓存写入。DeepInfer 状态环及 CP metadata 由集成层适配。要求 FP32 `[T,1024]` 投影、BF16 norm weight、原生 V4 C2 page size 128、INT32 metadata，以及容纳最大验证窗口加前一 token 的状态环。CP reverse 索引覆盖有效 token，允许短于带 padding 的 gather 投影。C2 已通过真实生成和 Graph 验证。[适配记录](history/2026-10-28-upstream-features.md)
 
 `compressor_bf16_rounding` 同时保证 C2 的1024列投影独立于额外32列 index weights 计算，以对齐 SGLang 的实际 GEMM 形状；保持 DeepInfer 的 score/latent/index 顺序及 FP32 接口。该开关已有 `sglang_aligned` 默认，不新增环境变量。
 
@@ -136,7 +136,7 @@ Triton 特化变体；调用和计数语义不变，也不增加配置项。该�
 
 主模型和草稿按各自EPLB布局组构建映射，加载时准备，实际权重shuffle完成后原地刷新。映射和计数张量地址在Graph捕获后保持稳定，热路径仍使用既有融合路由kernel，不增加CPU同步。宿主连接位于 `integrations/expert_dispatch.py`，静态表计算位于 `kernels/expert_dispatch_emu.py`，通过统一绑定注册器包装实际shuffle。支持均匀、连续排列的固定节点拓扑；不实现SGLang弹性EP。配置必须与现有SGLang prefill及FP32 Indexer/router组合使用，缺少已准备的层映射时报错。
 
-v73 已完成静态表与变化输入 Graph 验证，以及 CP8EP8/DP8EP8 基线和变长验证＋EPLB 四组整模型回归；每组 109/112，112 个原题答案与 SGLang 参考一致，重复答案 16/16 一致。实际重排后的 20 份主/草稿映射表与固定 SGLang 原函数逐位一致。完整 token 序列仍有差异；独立性能负载关闭了变长验证和 EPLB，不作为功能组合的性能验收。详见[阶段记录](history/2026-10-28-upstream-features.md)。
+实测覆盖了专家重排后的主模型和草稿模型映射刷新，以及更换输入后的 Graph 重放。完整 token 序列仍可能有差异。[阶段记录](history/2026-10-28-upstream-features.md)
 
 ## EPLB mapping transfers
 
@@ -164,13 +164,10 @@ its private linear, norm, SwiGLU and rotary aliases, plus CPU construction of th
 2D RoPE table and the first projector GEMM input layout. Text attention/norm/GEMM bindings are unchanged. Install after the
 adapter and before constructing any vision model; switching policy requires a
 new worker. For the paired candidate select adapter
-`flash_attn.cute.interface._flash_attn_fwd=triton` separately. Six-image component comparisons, packed/order variants and changed-pixel Graph
-replays passed. The paired DP8/EP8 image-text smoke has 192/192 correct replies
-per runtime with identical complete token sequences. The extended controlled
-28-question suite passes DP8/EP8 448/448 and CP8/EP8 56/56, matching SGLang DP8/EP8
-448/448 in complete tokens and expanded prompt lengths. Broad VQA/OCR and
-distributed encoder/P-D remain unqualified; these settings do not inherit text
-acceptance. Details are in the [vision record](history/2026-11-01-vision-policy.md).
+`flash_attn.cute.interface._flash_attn_fwd=triton` separately. Image-text
+generation and Graph replay with changed images passed. Broad VQA/OCR and
+distributed encoder/P-D remain unqualified. Details are in the
+[vision record](history/2026-11-01-vision-policy.md).
 With varlen and frequent EPLB enabled together, semantic answers still pass,
 but `Yes`/`yes` first-token differences remain; complete-token equality is not
 qualified for that combination.

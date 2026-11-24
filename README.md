@@ -1,18 +1,14 @@
 # HCU DeepInfer Plugin
 
-**这是 DeepInfer 的海光 DCU 外置模型插件仓库。** 它把模型在 DCU 上需要的适配独立打包维护。当前支持的模型是 DeepSeek-V4.1-Flash-Channel-FP8。在已配好共享 HCU adapter 和算子库的镜像中，安装本插件，即可通过仓库附带的脚本使用原版 DeepInfer 做离线推理，**无需修改 DeepInfer 源码**。
+**这是 DeepInfer 的 HCU 外置模型插件。** 安装本插件并使用配套 adapter，即可在原版 DeepInfer 上运行 DeepSeek-V4.1-Flash-Channel-FP8，**无需修改 DeepInfer 源码**。
 
-三部分在推理时各有分工：
+共享 adapter 负责运行环境接入，本插件负责模型权重加载和模型执行策略。
 
-- **DeepInfer** 提供推理引擎，负责请求调度并执行生成。
-- **共享 HCU adapter** 将 DeepInfer 接到 DCU 设备、HIP 扩展和公共算子库。
-- **本仓的模型插件** 负责加载逐通道 FP8 权重，为 DeepSeek 的专家层和草稿模型绑定对应实现。启动脚本会注册插件，各个 worker 在加载引擎时完成绑定。
-
-仓库提供三种离线文本生成示例：主模型独立解码（Base）、草稿模型推测解码（DSpark），以及启用专家负载均衡的推测解码（DSpark + EPLB）。三者都使用 8 张 gfx938 DCU，支持单机八卡和配置了 DeepEP MNVL 的双机四卡。两种部署均为 CP8/EP8，使用 DeepGEMM 计算专家输出、DeepEP 分发和收集 token。
+**Base、DSpark 和 DSpark + EPLB 均已完成真实文本生成。** 启用 EPLB 时，主模型和草稿模型完成了专家重排，重排后继续完成了新的生成请求。
 
 ## 快速开始：用 Base 生成一段文本
 
-在配套的 DeepInfer DCU 镜像中，从仓库根目录安装插件。将下面的模型路径改为容器中实际挂载的 Channel-FP8 checkpoint 目录。
+在配套镜像中，从仓库根目录安装插件。将下面的模型路径改为实际挂载的 Channel-FP8 checkpoint 目录。
 
 ```bash
 python3 -m pip install -e . --no-deps
@@ -26,11 +22,11 @@ MODEL=/models/DeepSeek-V4.1-Flash-Channel-FP8
 
 ## 切换解码方式
 
-下面两条命令都在上一步的示例目录执行，沿用同一个 `MODEL`。模型目录需包含配套的三层 DFlash 草稿权重。每个脚本都可以独立启动。
+下面两条命令都在上一步的示例目录执行，沿用同一个 `MODEL`。模型目录需包含配套的草稿权重。每个脚本都可以独立启动。
 
 ### DSpark：由草稿模型提议，主模型验证
 
-每轮由草稿模型连续提出 5 个 token，主模型一次验证这些提议并接受匹配的前缀。专家分布与 Base 相同。要比较启用推测解码前后的行为，可以用同一条 prompt 和相同生成长度分别运行两个脚本。[DSpark 脚本](examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/deepinfer-deepseek-v4.1-flash-channel-fp8-cp8-ep8-dspark.sh)
+草稿模型提出候选 token，主模型验证并接受匹配的前缀。[DSpark 脚本](examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/deepinfer-deepseek-v4.1-flash-channel-fp8-cp8-ep8-dspark.sh)
 
 ```bash
 ./deepinfer-deepseek-v4.1-flash-channel-fp8-cp8-ep8-dspark.sh --model-path "$MODEL" --prompt "The capital of France is" --max-new-tokens 32
@@ -38,24 +34,17 @@ MODEL=/models/DeepSeek-V4.1-Flash-Channel-FP8
 
 ### DSpark + EPLB：按负载调整专家分布
 
-此模式保留相同的五提议解码，额外配置 8 个冗余专家。DeepInfer 每隔 256 个引擎步，根据最近 64 步的专家负载调整副本分布，让不同设备分担热门专家的计算。[EPLB 脚本](examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/deepinfer-deepseek-v4.1-flash-channel-fp8-cp8-ep8-dspark-eplb.sh)
+在推测解码过程中，DeepInfer 根据专家负载重新分布专家副本。[EPLB 脚本](examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/deepinfer-deepseek-v4.1-flash-channel-fp8-cp8-ep8-dspark-eplb.sh)
 
 ```bash
 ./deepinfer-deepseek-v4.1-flash-channel-fp8-cp8-ep8-dspark-eplb.sh --model-path "$MODEL" --prompt "The capital of France is" --max-new-tokens 32
 ```
 
-单个短请求通常走不到重排周期。要观察实际重排，在上述命令末尾加 `--repeat 256`，让同一引擎连续处理请求。DeepInfer 的 INFO 日志中出现 `[EPLB] rearranged:` 时，可以看到本次重排的负载统计和耗时。
+要观察专家重排，见[启动与日志检查](docs/installation.md#检查接入是否生效)。
 
-## 双机四卡运行
+## 双机启动
 
-两台机器分别安装带双机 DeepInfer bridge 的 HCU adapter 0.5.22 和本插件，使用相同的模型和模式。复制示例 YAML，将 `hosts.deepinfer.physical_device_count` 设为 4，可按节点填写 `x-node-env` 的网卡参数。两台机器使用相同的 `--dist-init-addr`，分别指定 `--node-rank 0` 和 `--node-rank 1`，脚本在各节点启动四个 worker。
-
-```bash
-HCU_CONFIG=/path/to/two-node.yaml ./deepinfer-deepseek-v4.1-flash-channel-fp8-cp8-ep8-base.sh \
-  --model-path "$MODEL" --node-rank "$NODE_RANK" --dist-init-addr "$DIST_INIT_ADDR"
-```
-
-DSpark 和 EPLB 脚本接受相同的双机参数。双机环境和网卡配置见 [安装说明](docs/installation.md#双机-cp8ep8)。
+三种模式共用同一套双机启动参数。[双机启动说明](docs/installation.md#双机启动)
 
 ## 配置与运行报告
 
