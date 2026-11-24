@@ -5,7 +5,7 @@
 ## 当前目录
 
 ```text
-hcu-deepinfer-plugin/
+deepinfer-plugin-das/
 ├── README.md                    使用入口
 ├── AGENTS.md                    Agent 工作约定
 ├── hcu_quant_plugin/            当前运行时包，保留现有导入名

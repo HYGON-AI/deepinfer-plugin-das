@@ -1,4 +1,4 @@
-# HCU DeepInfer Plugin
+# DeepInfer Plugin DAS
 
 **这是 DeepInfer 的 HCU 外置模型插件。** 安装本插件并使用配套 adapter，即可在原版 DeepInfer 上运行 DeepSeek-V4.1-Flash-Channel-FP8，**无需修改 DeepInfer 源码**。
 
