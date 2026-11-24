@@ -2,25 +2,13 @@
 
 本文用于在已有合格 HCU 环境中接入本插件。支持 `pip install -e . --no-deps` 或构建 wheel 安装插件本身；固定运行时依赖仍由部署环境提供，不自动从 PyPI 安装 DeepInfer/Torch/vendor。也可继续使用源码路径。DeepInfer 没有本插件所需的 SGLang entry point，设置 `SGLANG_PLUGINS` 不会启用本插件。
 
-## 依赖与验证状态
+## 运行环境
 
-| 项目 | 配套版本 / 状态 |
-|---|---|
-| DeepInfer | 774ce244b87cc0eb8d4b94ab9f5de2ab22049f01 |
-| adapter | 单机沿用共享 adapter 接口。双机需包含 `install_distributed_workers()` 的 0.5.22 release adapter |
-| Python / Torch | Python3.12、DTK HIP Torch2.11 环境 |
-| DeepGEMM / LightOp / FlashMLA | c9ec7b8 / b2f8c9d / 1287a01 配套构建 |
-| AITER mHC | 已验证 code-object-v5 构建 |
-| 硬件 | 8卡 gfx938；native JIT 当前检查 gfx938 |
-| 模型 | DeepSeek-V4.1-Flash-Channel-FP8 序列化 channel-FP8 |
-
-版本号不代替模块路径和真实符号检查。仓库不包含 adapter、模型、Torch 或 vendor 二进制。外部源码、wheel 与缓存可放任意合法目录，不要求同级。
+使用配套的 DeepInfer 运行镜像和 DeepSeek-V4.1-Flash-Channel-FP8 checkpoint。镜像提供 adapter 和运行时依赖。双机部署需安装支持 DeepInfer 外部 worker 的 adapter。上游源码基线见[来源与许可](sources.md)。
 
 ## 选择配套 adapter
 
-当前接口基线为 [adapter-das-fork 的 23d18bb](https://github.com/maxiaobetter/adapter-das-fork/tree/23d18bb854d6a1c9f141a495ddfd935fb6650998)。插件通过 `hcu_adapter.bridges.deepinfer.install_runtime` 装配平台，通过 `hcu_adapter.infra.registry` 登记模型绑定。历史 adapter-v85 使用旧模块 `hcu_adapter.registry`，插件在旧布局上使用同一组 replace/overrides 接口。自有启动器里若也导入了旧 registry，切换到当前 adapter 时须同步更新。
-
-11 月 2 日的 MegaMoE CP 验证使用 adapter-v85 和基于 `44c3dd2` 的 plugin 工作树。复现实验需要当时的文件快照和修复过 Graph 参数更新的 CP312 MegaMoE 库。版本边界见[变更记录](history/2026-11-23-shared-adapter.md)。
+插件通过 `hcu_adapter.bridges.deepinfer.install_runtime` 接入平台，通过 adapter 的 registry 登记模型绑定。旧版和当前接口的版本边界见[变更记录](history/2026-11-23-shared-adapter.md)。
 
 ## 运行环境准备
 
@@ -44,13 +32,18 @@ export HCU_QUANT_CONTEXT="$(python3 -c 'import json; from hcu_quant_plugin.confi
 
 另外按 [配置说明](configuration.md) 设置已核验 loader 的 `HCU_QUANT_LOADER_SHA256`、adapter 原生路径开关、NEXTN0或DSpark NEXTN5、bounded replay 与 AITER 参数。合格 AITER 构建的目录不能用空的新缓存目录代替。不要重新安装共享依赖来掩盖源码/模块来源冲突。
 
-## 双机 CP8/EP8
+## 双机启动
 
-两台节点各暴露四张 gfx938 DCU。双机入口要求固定 DeepInfer 版本和 DTK2610 / CPython 3.12 的 DeepEP `g0aee8c` MNVL 构建。两台节点使用相同的模式、checkpoint、生成参数和适配库。
+两端使用相同的模式、checkpoint 和生成参数。双机入口的运行时兼容要求见 [adapter 说明](https://github.com/maxiaobetter/adapter-das-fork/blob/c12108f43f3504dd62f380a6d567482dc70b4142/docs/frameworks/deepinfer.md#双机-cp8ep8engram8)。
 
 复制示例 YAML，将 `hosts.deepinfer.physical_device_count` 设为 `4`。按需在 `x-node-env` 的 `0`、`1` 项填入各节点的 `NCCL_SOCKET_IFNAME`、`GLOO_SOCKET_IFNAME` 和 `NCCL_IB_HCA`。这些环境变量也可由镜像配置。将 `HCU_CONFIG` 指向部署 YAML。为两个节点指定相同的 `--dist-init-addr`，两端使用不同的 `--node-rank`。主节点须同时开放会合端口和该端口减 50。只有主节点打印模型输出。
 
-三个脚本接受可重复的 `--prompt`。要观察 EPLB 实际重排，可添加 `--max-new-tokens 400 --ignore-eos`，并检查主节点日志中的 `[EPLB] rearranged:`。
+```bash
+HCU_CONFIG=/path/to/two-node.yaml ./deepinfer-deepseek-v4.1-flash-channel-fp8-cp8-ep8-base.sh \
+  --model-path "$MODEL" --node-rank "$NODE_RANK" --dist-init-addr "$DIST_INIT_ADDR"
+```
+
+DSpark 和 EPLB 脚本接受相同的双机参数。
 
 ## 启动器装配片段
 
@@ -72,6 +65,8 @@ CP spawn 子进程需要在入口顶层重新注册 plugin hook；adapter 的继
 ## 检查接入是否生效
 
 核对同一进程的 interpreter、`deepinfer.__file__`、`hcu_quant_plugin.__file__`、adapter/vendor 路径。加载日志应有 `HCU_QUANT_INSTALLED`，报告应记录完成的 checkpoint_loading、实际 bound 模块及 backend。仅有环境变量或安装日志不足以说明 Graph replay 和精度通过。
+
+三个脚本都可以通过多个 `--prompt` 顺序处理请求。要观察 EPLB 专家重排，可添加 `--max-new-tokens 400 --ignore-eos`，并在主节点日志中查找 `[EPLB] rearranged:`。
 
 报告所在目录须可写。adapter 启动快照早于 plugin 安装；plugin 报告的 `adapter_overrides` 记录报告生成时的覆盖，或在安装后读取 `hcu_adapter.infra.registry.dump()`。模型实例内状态仍以 plugin 报告为准。源码 pin 不匹配时先定位版本差异。停用与回退见 [排障](troubleshooting.md)。
 
