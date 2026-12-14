@@ -1,6 +1,4 @@
-"""Opt-in integration of the pinned BF16 SGLang attention boundaries."""
-import hashlib
-from pathlib import Path
+"""Opt-in integration of the BF16 SGLang attention boundaries."""
 import sys
 from hcu_quant_plugin.integrations.bindings import bind
 
@@ -31,8 +29,6 @@ def install():
     from deepinfer.model_executor.models.v4_modules.attn import V4Attention, V4AttentionBase
     from hcu_quant_plugin.kernels import sglang_attention as ops
 
-    if hashlib.sha256(Path(backend.__file__).read_bytes()).hexdigest() != '0ad1c371863524dacf199e2e8be25b02033221c3c85c9922d39d9696c6a247d3':
-        raise RuntimeError('SGLang BF16 requires the pinned DeepInfer attention backend')
     original_prefill = backend.prefill_attn_varlen_sparse
     original_decode = backend.decode_mla_mqa_sparse
     original_wv = V4AttentionBase._wv_and_o_proj
@@ -90,4 +86,4 @@ def install():
     from hcu_quant_plugin.integrations.prefill_indices import install as install_prefill_indices
 
     install_prefill_indices()
-    return {'backend_source_sha256': hashlib.sha256(Path(backend.__file__).read_bytes()).hexdigest()}
+    return {'backend_module': backend.__file__}

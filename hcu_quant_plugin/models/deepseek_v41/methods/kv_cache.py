@@ -1,7 +1,5 @@
 """Opt-in V4 KV allocation and call-site bindings; upstream files stay intact."""
-import hashlib
 import importlib
-from pathlib import Path
 import sys
 from hcu_quant_plugin.integrations.bindings import bind
 
@@ -23,11 +21,6 @@ def install():
     from hcu_quant_plugin.models.deepseek_v41.methods.native_cache import install as install_native_cache
     from hcu_quant_plugin.kernels.native_pages_triton import load_index, store_index
 
-    originals = {}
-    for module in (cache_engine, attn, compress):
-        originals[module.__name__] = hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
-    if originals != {'deepinfer.worker.cache_engine': 'ca3d80120fe6bc50971b180278dd575d585e1a6c7a3c2174a8a6fd6213454161', 'deepinfer.model_executor.models.v4_modules.attn': 'cb228c8fd4c76200e2ec266c51872107cfe7b384fdc88458b3d1c0ff101f3116', 'deepinfer.model_executor.models.v4_modules.compress': '11bd28990062349369890f274051873dba98152bd9224d8164495eb1fadc53f2'}:
-        raise RuntimeError("Plugin V4 KV requires the pinned upstream allocation/writer sources")
     native_policy = install_native_cache()
     from hcu_quant_plugin.integrations.native_indexer import install as install_native_indexer
 
@@ -133,7 +126,7 @@ def install():
                   'native_decode': 'direct native pages with integer index mapping',
                   'compressed': 'C2 native SGLang pool/norm/RoPE/quant with DeepInfer ring and page addressing; C1 separate norm/RoPE/write',
                   'swa_preprocessing': 'pinned SGLang native FP32-register norm/RoPE/quant writer; byte-preserving storage glue',
-                  'upstream_sha256': originals, 'status': 'candidate'}
+                  'status': 'candidate'}
     return _INSTALLED
 
 

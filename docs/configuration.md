@@ -41,7 +41,6 @@ policy = ChannelFP8Config.sglang_aligned(enable_dspark=False).to_dict()
 |---|---|
 | HCU_QUANT_CONTEXT | plugin；JSON 策略，供 worker import hook 读取 |
 | HCU_QUANT_REPORT | plugin；必须设置，建议含 `{pid}`，父目录预先创建 |
-| HCU_QUANT_LOADER_SHA256 | plugin；必须匹配已核验的 loader 文件；不能自动给未知版本背书 |
 | HCU_CONFIG / HCU_WORKER_CONTEXT / HCU_ADAPTER_DUMP | adapter；安装选项、子进程上下文、基线绑定报告 |
 | HCU_LIGHTOP_OPS / HCU_NATIVE_FLASHMLA | adapter；v47 组合使用1，必须在安装前配置；adapter 当前默认0 |
 | DEEPINFER_USE_NEXTN_DECODE | upstream；target-only为0，v53 DSpark固定5 |
@@ -183,7 +182,7 @@ main/draft rearrangements. These diagnostics do not change the runtime policy
 or establish an exclusive cause for every general-suite token difference.
 Restore `existing` and the adapter `torch` provider for the baseline.
 
-`vision_policy="sglang_bf16_fused"` retains the same source pins, numerical
+`vision_policy="sglang_bf16_fused"` retains the same numerical
 policy and projector layout, and selects the plugin's fused Triton RoPE.
 It uses separate FP32 products and sums, with contraction disabled, then writes
 BF16 Q/K in place. Unsupported tensor layouts use the existing Torch rotary

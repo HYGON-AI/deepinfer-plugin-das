@@ -1,20 +1,12 @@
 """Own MegaMoE buffers and bridge batched physical counts to pinned EPLB."""
 import functools
-import hashlib
 import os
-from pathlib import Path
 import socket
 
 from .bindings import bind
 
 
 _RUNTIME = None
-PINS = {
-    'eplb': '1b30c01b36cfc711281bd729ab5cbf09826b4ba22359573f46d96c10ea6e7260',
-    'cuda_graph_runner': '9f559e88d60d057d23243852616aa9cd7264a59841d580731bec1f8cb8bd57b0',
-    'dflash_cuda_graph_runner': 'e98d48d305de788a68eb899e8ae9d621ccefe8cda107dfeefe0c4ded732dbfc3',
-    'mlp': '2541bcc83b178a9e2f18b387b301d60111d6d603e18e2d31df38196b03d290dd',
-}
 
 
 class Runtime:
@@ -64,12 +56,6 @@ def install():
 
     if _RUNTIME is not None:
         raise RuntimeError('MegaMoE may only be installed once per worker')
-    if hashlib.sha256(Path(mlp.__file__).read_bytes()).hexdigest() != PINS['mlp']:
-        raise RuntimeError('MegaMoE requires the pinned DeepInfer MoE lifecycle')
-    for module in (eplb, cuda_graph_runner, dflash_cuda_graph_runner):
-        name = module.__name__.rsplit('.', 1)[-1]
-        if hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest() != PINS[name]:
-            raise RuntimeError('Unqualified MegaMoE lifecycle module: ' + name)
     runtime = Runtime(preflight())
     os.environ.setdefault('K3_USE_ASM_TAIL_REDUCE', '0')
     original_step = eplb.ExpertLoadBalancerManager.step

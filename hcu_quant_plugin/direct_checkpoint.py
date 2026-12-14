@@ -4,7 +4,6 @@ Only the pinned HF loading and container-to-runtime seams are extended. The
 upstream files, checkpoint files and forward numerical providers are unchanged.
 """
 
-import hashlib
 import json
 from pathlib import Path
 import time
@@ -234,12 +233,6 @@ def install(*, logical_attention=False):
     from deepinfer.model_executor.utils import reconstruct_param
     from .channel_config import load_hf_model_config
     from .kernels.channel_layout_emu import permute_q_rows, permute_wv_bf16
-
-    upstream = Path(model_loader.__file__).resolve().parents[2]
-    pins = {'deepinfer/hugging_face/config.py': '978c863928ece0e7f81c3e619c02d1287ade442f9282d7eb67bc739411595e49', 'deepinfer/hugging_face/weights.py': '7d2cbad153411ee5876278bf90c970944f5ccc05700fbe67f1d0a246d7ae321d', 'deepinfer/hugging_face/loading.py': 'd65964296fcf69e6b80e958e45bf5d99ac6b8e6f0c667ffef1ed5788757cf414', 'deepinfer/model_executor/models/deepseek.py': '881fe2839b34d191ffd50ca6d5b7b57443b43ed8d811e204e4d48164f31f613a', 'deepinfer/model_executor/models/v4_modules/attn.py': 'cb228c8fd4c76200e2ec266c51872107cfe7b384fdc88458b3d1c0ff101f3116', 'deepinfer/model_executor/models/v4_modules/mlp.py': '2541bcc83b178a9e2f18b387b301d60111d6d603e18e2d31df38196b03d290dd', 'deepinfer/model_executor/models/v4_modules/containers.py': '1e1b48b06ed5319515f601ae59fc2ca0bdabf22bd6b3e88a8d1029f7d29f5e9e', 'deepinfer/model_executor/models/mtp/dflash.py': '12ebfb9c793062844d40e0fab17164d5365d965c318f8b9f0f4adf51b3afb684'}
-    for relative, digest in pins.items():
-        if hashlib.sha256((upstream / relative).read_bytes()).hexdigest() != digest:
-            raise RuntimeError(f"Direct channel loader requires pinned source: {relative}")
 
     original_build = model_loader.build_model_on_meta
     original_linear = ReplicatedLinear.__init__

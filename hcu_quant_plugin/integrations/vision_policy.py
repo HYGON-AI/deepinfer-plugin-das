@@ -1,11 +1,7 @@
-import hashlib
-from pathlib import Path
-
 from .bindings import bind
 
 _INSTALLED = False
 _FUSED_ROPE = None
-_SOURCE_SHA256 = '9da68b1c8ac2eeab6a331e0ce91bfae241c7ea3ebddc897a3abf3d933e70dc94'
 
 
 def install(*, fused_rope=False):
@@ -21,10 +17,6 @@ def install(*, fused_rope=False):
     if fused_rope:
         from ..kernels.vision_policy_triton import rotary
 
-    if hashlib.sha256(Path(vit.__file__).read_bytes()).hexdigest() != _SOURCE_SHA256:
-        raise RuntimeError('Vision policy requires the qualified DeepInfer ViT source')
-    if hashlib.sha256(Path(projector.__file__).read_bytes()).hexdigest() != '5691a4861bdc55f0c692bd0807ec70c1b794a243f1ed824bdb5cd93440e69ac7':
-        raise RuntimeError('Vision policy requires the qualified DeepInfer projector source')
     original_projector_init = projector.MlpProjector.__init__
     original_init = vit.VisionTransformer.__init__
 

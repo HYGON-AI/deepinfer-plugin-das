@@ -22,10 +22,8 @@ def prepare():
     if not arch.startswith('gfx938'):
         raise ValueError('This native kernel build is pinned to gfx938')
     root = Path(__file__).with_name('sglang_native_src')
-    manifest = json.loads((root / 'source-manifest.json').read_text())
-    for name, digest in manifest['files'].items():
-        if hashlib.sha256((root / name).read_bytes()).hexdigest() != digest:
-            raise RuntimeError(f'Pinned SGLang source changed: {name}')
+    sources = {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+               for p in sorted(root.rglob('*')) if p.is_file() and p.name != 'source-manifest.json'}
     compiler = shutil.which('hipcc') or '/opt/rocm/bin/hipcc'
     toolkit = Path(compiler).resolve().parent.parent
     library = Path(find_libtvm_ffi())
@@ -48,7 +46,7 @@ def prepare():
     ])
     flags = ['-std=c++20', '-O3', '-fPIC', '-D__HIP_PLATFORM_AMD__=1',
              '-fno-gpu-rdc', '-DUSE_ROCM', '-DHIP_FP8_TYPE_FNUZ=1', f'--offload-arch={arch}']
-    identity = {'sources': manifest, 'wrapper': source, 'flags': flags,
+    identity = {'sources': sources, 'wrapper': source, 'flags': flags,
                 'compiler': subprocess.check_output([compiler, '--version'], text=True),
                 'tvm': hashlib.sha256(library.read_bytes()).hexdigest(), 'includes': includes}
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()

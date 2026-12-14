@@ -32,7 +32,7 @@ export HCU_ADAPTER_DUMP="$ARTIFACTS/providers-{pid}.json"
 export HCU_QUANT_CONTEXT="$(python3 -c 'import json; from hcu_quant_plugin.config import ChannelFP8Config; print(json.dumps(ChannelFP8Config.sglang_aligned().to_dict()))')"
 ```
 
-另外按 [配置说明](configuration.md) 设置已核验 loader 的 `HCU_QUANT_LOADER_SHA256`、adapter 原生路径开关、NEXTN0或DSpark NEXTN5、bounded replay 与 AITER 参数。合格 AITER 构建的目录不能用空的新缓存目录代替。不要重新安装共享依赖来掩盖源码/模块来源冲突。
+另外按 [配置说明](configuration.md) 设置 adapter 原生路径开关、NEXTN0或DSpark NEXTN5、bounded replay 与 AITER 参数。合格 AITER 构建的目录不能用空的新缓存目录代替。不要重新安装共享依赖来掩盖源码/模块来源冲突。
 
 ## 双机启动
 
@@ -70,7 +70,7 @@ CP spawn 子进程需要在入口顶层重新注册 plugin hook；adapter 的继
 
 三个脚本都可以通过多个 `--prompt` 顺序处理请求。要观察 EPLB 专家重排，可添加 `--max-new-tokens 400 --ignore-eos`，并在主节点日志中查找 `[EPLB] rearranged:`。
 
-报告所在目录须可写。adapter 启动快照早于 plugin 安装；plugin 报告的 `adapter_overrides` 记录报告生成时的覆盖，或在安装后读取 `hcu_adapter.infra.registry.dump()`。模型实例内状态仍以 plugin 报告为准。源码 pin 不匹配时先定位版本差异。停用与回退见 [排障](troubleshooting.md)。
+报告所在目录须可写。adapter 启动快照早于 plugin 安装；plugin 报告的 `adapter_overrides` 记录报告生成时的覆盖，或在安装后读取 `hcu_adapter.infra.registry.dump()`。模型实例内状态仍以 plugin 报告为准。停用与回退见 [排障](troubleshooting.md)。
 
 `register()` 是轻量入口，读取并验证 `HCU_QUANT_CONTEXT` 后安装 worker import hook；原 `bootstrap.register_worker_hook()` 和 `integration.install()` 入口继续可用。新布局的 GPU 数值/Graph 验收尚未执行，不能继承旧路径成绩作为本次重构通过证明。
 

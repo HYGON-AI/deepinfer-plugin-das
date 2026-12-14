@@ -66,7 +66,6 @@ def main():
     report_name = f"quant-rank{os.environ['RANK']}-{{pid}}.json" if args.distributed_worker else "quant-{pid}.json"
     os.environ.update(
         HCU_QUANT_CONTEXT=json.dumps(policy.to_dict()),
-        HCU_QUANT_LOADER_SHA256="a79705921224c117255b6472c614fed280122d431a8b3d5cf349604f55009549",
         HCU_QUANT_REPORT=str(args.report_dir.resolve() / report_name),
     )
     register()

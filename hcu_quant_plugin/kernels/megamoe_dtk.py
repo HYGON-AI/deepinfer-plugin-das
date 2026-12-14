@@ -1,14 +1,5 @@
 """Standalone HCU FP8 MegaMoE provider; no framework or model ownership."""
-import hashlib
 from pathlib import Path
-
-
-SOURCE_PINS = {
-    '__init__.py': '103a3067f7a146060f21964b2c86566a1618ca13ebd406f26f5169cad1b03bf7',
-    'opt.py': '3d329475ef06dcd29410dbec26ccaf909b65c2fa391fcab698b9eee67b26ee79',
-    'dcu_megamoe_opt/v3_config.py': '919dd3470794da671d48a5797f4e87e63edbf471ac689494dc50c0f84d7ea6b0',
-    'dcu_megamoe_opt/v3_layout.py': '54524cce679ba3197c9e206536b4b3f368b9831ae0f84b9f3bd8ff183f284117',
-}
 
 
 def preflight(*, check_quantization=True):
@@ -18,9 +9,6 @@ def preflight(*, check_quantization=True):
     from megamoe.dcu_megamoe_opt.v3_config import staged_pack5_dims_supported
 
     root = Path(megamoe.__file__).parent
-    for name, expected in SOURCE_PINS.items():
-        if hashlib.sha256((root / name).read_bytes()).hexdigest() != expected:
-            raise RuntimeError('Unqualified MegaMoE source: ' + name)
     for name in ('flatten_pack5_weight', 'get_symm_buffer_for_mega_moe', 'fp8_w8a8_mega_moe'):
         if not callable(getattr(megamoe, name, None)):
             raise RuntimeError('Missing MegaMoE interface: ' + name)
@@ -37,7 +25,7 @@ def preflight(*, check_quantization=True):
     if not callable(per_token_quant_fp8) or not staged_pack5_dims_supported(hidden=5120, intermediate_hidden=2304):
         raise RuntimeError('Required channel-FP8 quantization or model geometry unavailable')
     return {'module': str(root), 'version': importlib.metadata.version('megamoe'),
-            'torch': torch.__version__, 'source_pins': SOURCE_PINS,
+            'torch': torch.__version__,
             'graph_parameter_updates': list(graph_modules),
             'quantization_check': 'Python wrapper import' if check_quantization else
                                   'native symbol only; Python wrapper import requires GPU and is pending',

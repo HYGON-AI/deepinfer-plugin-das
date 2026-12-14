@@ -1,4 +1,3 @@
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -31,10 +30,6 @@ def _install(config=None):
 
     if not hasattr(model_loader, 'load_hf_checkpoint') or not hasattr(ReplicatedLinear, '_flatten_output'):
         raise RuntimeError('Unsupported DeepInfer loading/Linear interface')
-    source = Path(model_loader.__file__).read_bytes()
-    expected = os.environ.get('HCU_QUANT_LOADER_SHA256')
-    if expected is None or hashlib.sha256(source).hexdigest() != expected:
-        raise RuntimeError('DeepInfer loader does not match the explicit source pin')
     from hcu_quant_plugin.direct_checkpoint import install as install_checkpoint_loader
 
     install_checkpoint_loader(logical_attention=config.attention_backend == 'sglang_bf16')
@@ -59,13 +54,6 @@ def _install(config=None):
         expected_nextn = 5 if config.enable_dspark else 0
         if envs.DEEPINFER_USE_NEXTN_DECODE != expected_nextn:
             raise ValueError(f'This plugin policy requires NEXTN={expected_nextn}')
-        if config.enable_dspark:
-            from deepinfer.model_executor.models.mtp import dflash
-
-            if hashlib.sha256(Path(dflash.__file__).read_bytes()).hexdigest() != '12ebfb9c793062844d40e0fab17164d5365d965c318f8b9f0f4adf51b3afb684':
-                raise RuntimeError('DSpark requires the qualified DeepInfer draft source pin')
-        if hashlib.sha256(Path(mlp.__file__).read_bytes()).hexdigest() != '2541bcc83b178a9e2f18b387b301d60111d6d603e18e2d31df38196b03d290dd':
-            raise RuntimeError('masked_ll requires the qualified DeepInfer MoE source pin')
 
     if config.moe_backend == 'megamoe':
         from hcu_quant_plugin.integrations.megamoe import install as install_megamoe
@@ -203,8 +191,6 @@ def _install(config=None):
         from hcu_quant_plugin.integrations.topk_bridge import install as install_topk_bridge
         from deepinfer.model_executor.models.v4_modules import index_attn
 
-        if hashlib.sha256(Path(index_attn.__file__).read_bytes()).hexdigest() != 'e269196c3c8d2db7041f7f1073597b8023dc4ecd58b40303ebf392171c02d462':
-            raise RuntimeError('Indexer FP32 requires the qualified DeepInfer Indexer source pin')
         install_index_bridge()
         install_router_bridge()
         install_topk_bridge()

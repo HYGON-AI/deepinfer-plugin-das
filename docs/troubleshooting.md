@@ -4,7 +4,6 @@
 
 | 现象 | 首先核对 |
 |---|---|
-| loader/source pin 不匹配 | 实际导入文件和 upstream版本；不要自动刷新 expected hash |
 | 缺少 LightOp/FlashMLA 符号 | wheel来源、ABI、隔离路径优先级和依赖构建 |
 | mHC 输出异常或 NaN | AITER code-object-v5 路径、首个异常边界、是否实际写出输出 |
 | NEXTN / DSpark 安装拒绝 | native-flow 当前限 NEXTN0；不删除守卫强行运行 |

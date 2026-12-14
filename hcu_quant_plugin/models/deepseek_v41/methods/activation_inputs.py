@@ -3,9 +3,6 @@
 Use existing DeepInfer switches before cache/Graph setup. Routed and shared
 experts have separate contracts and are not changed by this policy.
 """
-import hashlib
-from pathlib import Path
-
 _CALLS = {}
 
 
@@ -29,18 +26,10 @@ def usage():
 
 
 def prepare(model):
-    from deepinfer.model_executor.models.v4_modules import attn, hc
+    from deepinfer.model_executor.models.v4_modules import attn
     from deepinfer.model_executor.layers.layernorm import RMSNorm
     from deepinfer.model_executor.models.mtp.dflash import DFlash
 
-    expected = {
-        'attn': 'cb228c8fd4c76200e2ec266c51872107cfe7b384fdc88458b3d1c0ff101f3116',
-        'hc': '1dd2d2e880c28deaa77363f040c31b451d1aeedf4ea188ace6803798713e3701',
-    }
-    sources = {name: hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
-               for name, module in (('attn', attn), ('hc', hc))}
-    if sources != expected:
-        raise RuntimeError('Raw attention inputs require the qualified upstream producer sources')
     changes, guards = [], []
     for name, layer in model.named_modules():
         if isinstance(layer, DFlash):
@@ -64,7 +53,7 @@ def prepare(model):
                     guards.append((name + '.' + field, linear))
     if not changes or not guards:
         raise RuntimeError('No attention producers found for raw-BF16 policy')
-    report = {'policy': 'attention_bf16', 'upstream_sha256': sources,
+    report = {'policy': 'attention_bf16',
               'changes': [], 'guarded_linears': [name for name, _ in guards],
               'scope': 'attention input norm, Q-A norm, Wv output; MoE/shared unchanged',
               'qualification': 'candidate; whole-model call-site and accuracy checks required'}

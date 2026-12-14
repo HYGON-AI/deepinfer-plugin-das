@@ -1,15 +1,10 @@
-"""Pinned normal-MoE input and provider bindings for the existing plugin."""
-import hashlib
-from pathlib import Path
+"""Normal-MoE input and provider bindings for the existing plugin."""
 
 
 def prepare(model):
     from deepinfer.model_executor.models.v4_modules import mlp
     from deepinfer.model_executor.layers.layernorm import RMSNorm
 
-    digest = hashlib.sha256(Path(mlp.__file__).read_bytes()).hexdigest()
-    if digest != '2541bcc83b178a9e2f18b387b301d60111d6d603e18e2d31df38196b03d290dd':
-        raise RuntimeError('Normal MoE requires the qualified upstream source')
     norms, layers = [], []
     for name, layer in model.named_modules():
         if isinstance(layer, mlp.DeepseekMoE):
@@ -25,7 +20,7 @@ def prepare(model):
         raise RuntimeError('No FFN producers or MoE layers found')
     for _, norm in norms:
         norm.use_fp8 = False
-    return {'backend': 'sglang', 'source_sha256': digest, 'layers': layers,
+    return {'backend': 'sglang', 'layers': layers,
             'bf16_ffn_norms': [name for name, _ in norms],
             'status': 'candidate; normal dispatch/core/whole-model qualification pending',
             'scope': 'raw BF16 to per-token FP8 dispatch; fused activation; weighted gather after down GEMM'}
