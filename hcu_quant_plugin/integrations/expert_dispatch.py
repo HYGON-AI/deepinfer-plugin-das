@@ -58,7 +58,7 @@ def prepare(model):
     if manager is None:
         return {'policy': 'sglang_static_nearest', 'groups': [], 'active': False}
     layers = [layer for layer in model.modules() if isinstance(layer, DeepseekMoE)]
-    if not layers or any(not layer.use_mega_gate or layer.use_mega_moe for layer in layers):
+    if not layers or any(not getattr(layer, 'use_mega_gate', True) or layer.use_mega_moe for layer in layers):
         raise ValueError('Static expert dispatch requires the prepared mega gate for every MoE layer')
     _install()
     groups = []
