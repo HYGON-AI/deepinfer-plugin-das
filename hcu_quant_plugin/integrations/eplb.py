@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 def refresh(layer, global_index):
     """Register final expert storage before shuffle initialization and Graph capture."""
     from deepinfer.model_executor import eplb

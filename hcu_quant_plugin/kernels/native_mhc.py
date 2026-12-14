@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Candidate mHC stats fusion matching pinned SGLang 7b91060a dispatch.
 
 4096 <= M <= 65536 selects LightOp compensated BF16x3; other M selects

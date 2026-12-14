@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Native SGLang pages embedded in block-owned storage; metadata-only views.
 
 Virtual page rows can overlap, but only aligned page bases are referenced.

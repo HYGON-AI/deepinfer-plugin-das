@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Native DTK channel-FP8 GEMMs consuming unquantized activation tensors."""
 
 import triton

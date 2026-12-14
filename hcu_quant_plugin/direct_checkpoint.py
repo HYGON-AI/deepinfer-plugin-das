@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Read the serialized SGLang channel-FP8 checkpoint without requantizing.
 
 Only the pinned HF loading and container-to-runtime seams are extended. The

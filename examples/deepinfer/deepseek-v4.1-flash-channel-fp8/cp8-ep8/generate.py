@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Generate a text completion with DeepSeek-V4.1-Flash-Channel-FP8 on CP8/EP8."""
 
 import argparse

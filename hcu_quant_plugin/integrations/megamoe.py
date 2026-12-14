@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Own MegaMoE buffers and bridge batched physical counts to pinned EPLB."""
 import functools
 import os

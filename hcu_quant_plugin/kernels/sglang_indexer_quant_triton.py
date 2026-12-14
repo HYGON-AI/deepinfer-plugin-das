@@ -1,4 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
+# Modified by Hygon Information Technology Co., Ltd., 2026.
 # Derived from HYGON-AI/sglang-das bdb08e8, fp4_indexer.py.
 """Pinned SGLang per-32 UE8M0 Indexer quantization, not model weights."""
 import torch

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Bind the single-model owned-row lookup through the existing Engram surface."""
 from hcu_quant_plugin.integrations.bindings import bind
 

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Explicit FP32 Indexer scoring policy; preserve native output before top-k."""
 
 import triton

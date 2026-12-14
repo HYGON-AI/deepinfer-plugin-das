@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Native per-token FP8 masked MoE and one process-wide DeepEP LL buffer.
 
 The opt-in path takes BF16 normalized input, quantizes in DeepEP, keeps expert

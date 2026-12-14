@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+// SPDX-License-Identifier: Apache-2.0
+// Modified by Hygon Information Technology Co., Ltd., 2026.
+
 /// \file dot_product.cuh
 /// \brief bf16 x bf16 -> fp32 dot product of two packed vectors, shared by the
 /// small-GEMM kernels so that they accumulate in the same order and agree

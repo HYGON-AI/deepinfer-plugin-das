@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """SGLang V4 quantization with directly readable native SWA256/C1-256/C2-128 storage.
 
 Internal record: 448 E4M3 bytes, 64 BF16 values, seven UE8M0 bytes + pad.

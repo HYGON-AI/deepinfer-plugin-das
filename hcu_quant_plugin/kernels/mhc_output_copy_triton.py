@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Copy small mHC coefficient outputs in one launch; no arithmetic changes."""
 import triton
 import triton.language as tl

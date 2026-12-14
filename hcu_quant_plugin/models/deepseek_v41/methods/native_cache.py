@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Native page layout inside DeepInfer-owned blocks, without a second pool."""
 
 import math

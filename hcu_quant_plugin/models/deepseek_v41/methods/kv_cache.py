@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Opt-in V4 KV allocation and call-site bindings; upstream files stay intact."""
 import importlib
 import sys

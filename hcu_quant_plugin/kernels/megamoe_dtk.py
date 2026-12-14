@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Standalone HCU FP8 MegaMoE provider; no framework or model ownership."""
 from pathlib import Path
 
@@ -6,18 +9,28 @@ def preflight(*, check_quantization=True):
     import importlib.metadata
     import megamoe
     import torch
-    from megamoe.dcu_megamoe_opt.v3_config import staged_pack5_dims_supported
+    try:
+        from megamoe.dcu_megamoe_opt.v3_config import staged_pack5_dims_supported
+    except ImportError:
+        raise ImportError('Missing MegaMoE v3_config module') from None
 
     root = Path(megamoe.__file__).parent
     for name in ('flatten_pack5_weight', 'get_symm_buffer_for_mega_moe', 'fp8_w8a8_mega_moe'):
         if not callable(getattr(megamoe, name, None)):
             raise RuntimeError('Missing MegaMoE interface: ' + name)
-    graph_modules = ('megamoe.dcu_megamoe_opt.K1_fused.k1_fused_ext',
-                     'megamoe.dcu_megamoe_opt.K3_fused.k3_fused_ext')
-    for name in graph_modules:
-        module = importlib.import_module(name)
+    graph_modules = (
+        ('K1', 'megamoe.dcu_megamoe_opt.K1_fused.k1_fused_ext'),
+        ('K3', 'megamoe.dcu_megamoe_opt.K3_fused.k3_fused_ext'),
+    )
+    graph_labels = []
+    for label, name in graph_modules:
+        try:
+            module = importlib.import_module(name)
+        except ImportError:
+            raise ImportError(f'Missing MegaMoE graph extension: {label}') from None
         if not getattr(module, 'graph_parameter_updates', False):
-            raise RuntimeError('MegaMoE requires the per-layer Graph argument fix: ' + name)
+            raise RuntimeError(f'MegaMoE requires the per-layer Graph argument fix: {label}')
+        graph_labels.append(label)
     if check_quantization:
         from lightop.quant import per_token_quant_fp8
     else:
@@ -26,7 +39,7 @@ def preflight(*, check_quantization=True):
         raise RuntimeError('Required channel-FP8 quantization or model geometry unavailable')
     return {'module': str(root), 'version': importlib.metadata.version('megamoe'),
             'torch': torch.__version__,
-            'graph_parameter_updates': list(graph_modules),
+            'graph_parameter_updates': graph_labels,
             'quantization_check': 'Python wrapper import' if check_quantization else
                                   'native symbol only; Python wrapper import requires GPU and is pending',
             'status': 'import and API checks only; GPU qualification pending'}
@@ -34,7 +47,10 @@ def preflight(*, check_quantization=True):
 
 def pack_weights(gate_up, down):
     import megamoe
-    from megamoe.dcu_megamoe_opt.v3_config import staged_pack5_dims_supported
+    try:
+        from megamoe.dcu_megamoe_opt.v3_config import staged_pack5_dims_supported
+    except ImportError:
+        raise ImportError('Missing MegaMoE v3_config module') from None
 
     experts, rows, hidden = gate_up.shape
     intermediate = down.shape[-1]
@@ -60,7 +76,10 @@ def pack_weights(gate_up, down):
 def create_buffer(group, experts, capacity, topk, hidden, intermediate, graph_capacity):
     import megamoe
 
-    from megamoe.dcu_megamoe_opt.v3_config import staged_v3_capability_supported
+    try:
+        from megamoe.dcu_megamoe_opt.v3_config import staged_v3_capability_supported
+    except ImportError:
+        raise ImportError('Missing MegaMoE v3_config module') from None
 
     if not staged_v3_capability_supported(
             quant='fp8', backend='normal', num_ranks=group.size(), num_experts=experts,

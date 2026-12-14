@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Byte-exact owned-row lookup; never read another shard or padded rows.
 
 The ownership mask follows SGLang's engram_gather. Transport stays uint8 MAX

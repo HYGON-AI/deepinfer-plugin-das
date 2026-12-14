@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Preserve LightOp selection, fuse its index-only validation/order bridge."""
 
 import triton

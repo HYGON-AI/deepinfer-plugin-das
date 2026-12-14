@@ -7,10 +7,11 @@
 | [DeepSeek-AI/DeepInfer](https://github.com/deepseek-ai/DeepInfer/tree/774ce244b87cc0eb8d4b94ab9f5de2ab22049f01) | 774ce244b87cc0eb8d4b94ab9f5de2ab22049f01 | HF 配置解析参考、加载接口和原生扩展构建基线 |
 | [DeepSeek-AI/DeepInfer](https://github.com/deepseek-ai/DeepInfer/tree/a679bb86ce36e883a98a97733492b686e5b9a08e) | a679bb86ce36e883a98a97733492b686e5b9a08e | 当前实跑基线，覆盖 Base、DSpark、DSpark + EPLB 和 Vision |
 | [HYGON-AI/sglang-das](https://github.com/HYGON-AI/sglang-das/tree/bdb08e8) | bdb08e8 | 原生JIT源码、Indexer量化及模型边界参照 |
+| FlashInfer team（经由 `HYGON-AI/sglang-das` 继承） | bdb08e8（Apache-2.0） | `hcu_quant_plugin/kernels/sglang_native_src/include/sgl_kernel/speculative/sampling.cuh` 原样继承头文件 |
 | [Sherlolo/hcu-sglang-plugin](https://github.com/Sherlolo/hcu-sglang-plugin/tree/7b1a7f5da393befe2d98718f4f57539a63e1a08f) | 7b1a7f5da393befe2d98718f4f57539a63e1a08f | 文档组织、职责/组合/配置/交付方法参考；文档按DeepInfer重写 |
 | 配套 HCU DeepInfer adapter | v47 使用 native-extended-v15，MegaMoE CP 使用 adapter-v85；当前共享接口版本见[运行记录](history/2026-11-23-shared-adapter.md) | 平台与 vendor 基线 |
 
-`kernels/sglang_native_src/source-manifest.json` 对34个继承文件逐项登记。其说明明确区分未改设备实现与 `rope_fp4` 的TVM-FFI主机封装适配。`kernels/sglang_indexer_quant.py` 保留Apache-2.0标识和来源说明；`channel_config.py` 基于固定DeepInfer解析器增加channel-FP8格式校验。
+`kernels/sglang_native_src/source-manifest.json` 对34个继承文件逐项登记。其说明明确区分未改设备实现与 `rope_fp4` 的TVM-FFI主机封装适配。其中 `include/sgl_kernel/speculative/eagle.cuh`、`ngram.cuh`、`sampling.cuh` 为自 `HYGON-AI/sglang-das` `bdb08e8` 原样继承的第三方源码（Apache-2.0），完整保留 SGLang team 与 FlashInfer team 原始版权声明，未添加 HYGON 版权头。`kernels/sglang_indexer_quant.py` 保留Apache-2.0标识和来源说明；`channel_config.py` 基于固定DeepInfer解析器增加channel-FP8格式校验。
 
 [历史运行时指纹清单](history/2026-10-28-source-manifest.json) 记录2026-10-28文档整理前87个代码/源码清单文件；本次Git初始化不修改这些文件。它不是未来强制所有实现永远不变的发布策略，也不替代runtime已有的源码pin。
 

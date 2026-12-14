@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """SGLang bdb08e8 DSparkV4MarkovHead default W2 rounding boundary."""
 import torch
 

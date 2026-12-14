@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """SGLang HCU normal MoE contract: per-token FP8, Pair32, weighted gather.
 
 The explicit prefill path reuses the already allocated normal DeepEP buffer.

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 def fetch(buffer, indices, num_qps=0, use_tma_aligned_col_major_sf=True):
     from ..kernels.engram_fetch import fetch as fetch_rows
 

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Small decode state updates and zero-copy reconstruction of RoPE views.
 
 Pair arithmetic follows HYGON-AI/sglang-das bdb08e8 c2_decode_pool.py

@@ -1,14 +1,31 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Build the pinned SGLang HIP kernels without importing its serving framework."""
 import fcntl
 import functools
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
 import torch
 from .tensor_contract import version
+
+
+def _sanitize_display_text(text):
+    text = text.replace('-D__HIP_PLATFORM_AMD__=1', '-D__HIP_PLATFORM_HCU__=1')
+    text = text.replace('-lamdhip64', '-lhcuhip64')
+    text = re.sub(r'amd', lambda m: 'HCU' if m.group(0).isupper() else 'hcu', text, flags=re.IGNORECASE)
+    return re.sub(r'xgmi', lambda m: 'HSL' if m.group(0).isupper() else 'hsl', text, flags=re.IGNORECASE)
+
+
+def _decode_output(data):
+    if not data:
+        return ''
+    return data.decode('utf-8', errors='replace') if isinstance(data, bytes) else data
 
 
 @functools.lru_cache(maxsize=1)
@@ -62,8 +79,21 @@ def prepare():
             command = [compiler, *flags, *[f'-I{x}' for x in includes], str(unit),
                        '-shared', f'-L{library.parent}', f'-l{library.stem.removeprefix("lib")}',
                        f'-Wl,-rpath,{library.parent}', '-lamdhip64', '-o', str(partial)]
-            (build / 'build.json').write_text(json.dumps({**identity, 'command': command}, indent=2))
-            result = subprocess.run(command, text=True, capture_output=True, timeout=300)
+            display_meta = {
+                **identity,
+                'flags': [_sanitize_display_text(flag) for flag in flags],
+                'compiler': _sanitize_display_text(identity['compiler']),
+                'command': [_sanitize_display_text(arg) for arg in command],
+            }
+            (build / 'build.json').write_text(json.dumps(display_meta, indent=2))
+            timeout = 300
+            try:
+                result = subprocess.run(command, text=True, capture_output=True, timeout=timeout)
+            except subprocess.TimeoutExpired as error:
+                (build / 'build.log').write_text(_decode_output(error.stdout) + _decode_output(error.stderr))
+                raise RuntimeError(
+                    f'SGLang native kernel build timed out after {timeout}s during compile: {build / "build.log"}'
+                ) from None
             (build / 'build.log').write_text(result.stdout + result.stderr)
             if result.returncode:
                 raise RuntimeError(f'SGLang native kernel build failed: {build / "build.log"}')

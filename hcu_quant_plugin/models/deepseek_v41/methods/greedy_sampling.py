@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """SGLang-style greedy selection without full-vocabulary sorting/RNG work.
 
 The host request metadata establishes the greedy contract. No GPU tensor is

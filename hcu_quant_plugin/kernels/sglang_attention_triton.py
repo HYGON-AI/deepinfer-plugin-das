@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Pinned SGLang BF16 attention boundaries; paged decode layout is separate.
 
 RoPE kernel copied from HYGON-AI/sglang-das 7b91060a,

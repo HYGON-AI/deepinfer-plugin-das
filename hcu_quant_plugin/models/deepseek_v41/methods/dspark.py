@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """DSpark integration with native SWA pages and bounded target replay.
 
 Only existing DeepInfer fixed-length draft/verify scheduling is used. Target

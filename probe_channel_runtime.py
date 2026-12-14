@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Finite manual kernel/graph probe, separate from model and performance acceptance."""
 
 import json

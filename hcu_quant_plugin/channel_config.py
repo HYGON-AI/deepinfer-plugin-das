@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Channel-FP8 configuration mapping based on pinned DeepInfer HF architecture parsing.
 
 The architecture fields retain upstream semantics; only the checkpoint format

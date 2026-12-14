@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+// SPDX-License-Identifier: Apache-2.0
+// Modified by Hygon Information Technology Co., Ltd., 2026.
+
 /// \file topk_impl.cuh
 /// \brief DeepSeek-V4 (DSA indexer) top-k implementation classes.
 ///

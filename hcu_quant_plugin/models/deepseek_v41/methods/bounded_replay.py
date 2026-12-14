@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 from hcu_quant_plugin.integrations.bindings import bind
 """SGLang target and DSpark tail: last KV source + 1, 128 rows, interleaved CP."""
 

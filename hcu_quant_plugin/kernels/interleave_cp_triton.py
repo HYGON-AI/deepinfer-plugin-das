@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Round-robin CP metadata, computed once into the caller-owned buffers.
 
 No cross-batch cache: every invocation reads current sequence lengths and

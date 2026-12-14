@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """CPU-only dependency check; never allocate a GPU tensor or start a model."""
 import argparse
 import json

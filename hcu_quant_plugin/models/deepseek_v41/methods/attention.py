@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Opt-in integration of the BF16 SGLang attention boundaries."""
 import sys
 from hcu_quant_plugin.integrations.bindings import bind

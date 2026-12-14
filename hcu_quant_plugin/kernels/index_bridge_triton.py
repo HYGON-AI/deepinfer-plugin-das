@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Fuse integer-only layout bridges around the SGLang FP32 Indexer.
 
 Keep the accepted DeepInfer index/count/sentinel contract. Floating-point

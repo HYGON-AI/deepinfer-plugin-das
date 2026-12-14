@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """DeepGEMM Pair32 MoE with device-only PSUM128 to expert-tile256 packing.
 
 Weights retain their logical [E,N,K] shape while their storage uses Pair32.

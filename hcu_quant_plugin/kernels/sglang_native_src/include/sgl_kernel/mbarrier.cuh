@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+// SPDX-License-Identifier: Apache-2.0
+// Modified by Hygon Information Technology Co., Ltd., 2026.
+
 // `sglang::device::ptx` is the one namespace for inline PTX; both files reopen
 // it to add the SM-local primitives only they need, and
 // distributed/ptx.cuh adds the collective ones.

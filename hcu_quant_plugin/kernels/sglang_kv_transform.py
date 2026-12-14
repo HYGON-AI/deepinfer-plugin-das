@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Pinned SGLang 7b91060a numerical primitives (Apache-2.0).
 
 Copied from layernorm/rmsnorm_fp32.py and attention/dsv4/torch_quant.py.

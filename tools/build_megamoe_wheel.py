@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 """Build the pinned upstream HIP wheel in a fresh directory without using GPUs."""
 import argparse
 import hashlib

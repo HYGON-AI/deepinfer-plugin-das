@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /*
- * Fused RoPE-tail + FP4 fake-quant for DeepSeek V4.1 KV cache write (HIP/DCU).
+ * Fused RoPE-tail + FP4 fake-quant for DeepSeek V4.1 KV cache write (HIP/HCU).
  *
  * Replaces the Python 4-pass fallback of _rope_fq4 (dsv41_sparse.py) with a
  * single kernel that does all four passes (load, rope, reduce-amax, quant) in
