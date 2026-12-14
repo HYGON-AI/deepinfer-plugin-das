@@ -37,7 +37,9 @@ def prepare(model):
             if bias is not None or out_acc is not None:
                 raise ValueError('C2 projection does not accept bias or accumulation')
             output = project(x.reshape(-1, x.shape[-1]), self.weight)
-            return self._align_output(output.view(*x.shape[:-1], self.output_size))
+            aligned = self._allocate_output((*x.shape[:-1], self.output_size), output.dtype, output.device)
+            aligned.copy_(output.view(*x.shape[:-1], self.output_size))
+            return aligned
 
         bind(ReplicatedLinear, 'apply_weight_bf16', apply)
         _INSTALLED = True

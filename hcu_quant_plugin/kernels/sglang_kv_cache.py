@@ -39,11 +39,20 @@ def roundtrip(x):
     return torch.cat((nope.flatten(1).to(torch.bfloat16), rope.reshape(-1,64)),1).reshape(x.shape)
 
 
-def store(x, cache, slots):
+def store(x, cache, slots, *, row_mapping=None):
     validate(cache)
-    n = x.numel() // 512
-    if (slots.shape != (n,) or slots.dtype not in (torch.int32,torch.int64)
+    if (slots.ndim != 1 or slots.dtype not in (torch.int32, torch.int64)
             or slots.device != cache.device or x.device != cache.device):
+        raise ValueError('KV slots must match the input rows and cache device')
+    if row_mapping is not None:
+        if (row_mapping.shape != slots.shape
+                or row_mapping.dtype not in (torch.int32, torch.int64)
+                or row_mapping.device != cache.device
+                or x.numel() // 512 < slots.shape[0]):
+            raise ValueError('KV row_mapping must match slots and index into input rows')
+        x = x.reshape(-1, 512).index_select(0, row_mapping.long())
+    n = x.numel() // 512
+    if slots.shape != (n,):
         raise ValueError('KV slots must match the input rows and cache device')
     data, rope, scales = quantize(x)
     data = data.view(torch.uint8).reshape(n,448)

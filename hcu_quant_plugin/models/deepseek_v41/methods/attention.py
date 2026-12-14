@@ -68,9 +68,9 @@ def install():
                                  {**fused_norm_rope_cast_kwargs, 'query_layout': 'logical'},
                                  sched_meta=sched_meta)
 
-    def wv(layer, context, positions):
+    def wv(layer, context, positions, *, is_prompt=False):
         if not getattr(layer, '_hcu_sglang_attention', False):
-            return original_wv(layer, context, positions)
+            return original_wv(layer, context, positions, is_prompt=is_prompt)
         value = ops.project_wv(context, layer.wv_weight, positions,
                                layer.rotary_emb.cos_sin_cache, layer.einsum_out_clamp_value)
         return layer.out_proj(value)

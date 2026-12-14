@@ -54,7 +54,7 @@ def install():
             # State rings are allocated with the configured native layout.
             from deepinfer.worker.cache_engine import get_kvstore_swa_block_size
             if runner.model is not None:
-                runner.swa_block_size = get_kvstore_swa_block_size(runner.window_size)
+                runner.swa_block_size = get_kvstore_swa_block_size(runner.model.cfg)
 
     def forward(layer, hidden_states, kv_cache, input_metadata, residual,
                 embed_hook=None, cross_layer_runtime=None, dflash_input=None):
@@ -90,12 +90,33 @@ def install():
                 cross.loaded_prefill_kv_main_offset = offset
         return original_prefill_kv(layer, total, offset, device, cross)
 
+    original_prepare = context_parallel.prepare_mirror
+    original_boundary = context_parallel.yoco_boundary
+
+    def prepare_mirror(cu_q, cu_k, prefixes, reverse, index, ks, ke, rank, *, cp_size, ratios,
+                       layout_compress_ratio=1):
+        if layout_compress_ratio != 1:
+            return original_prepare(cu_q, cu_k, prefixes, reverse, index, ks, ke, rank,
+                                    cp_size=cp_size, ratios=ratios,
+                                    layout_compress_ratio=layout_compress_ratio)
+        return prepare(cu_q, cu_k, prefixes, reverse, index, ks, ke, rank,
+                       cp_size=cp_size, ratios=ratios,
+                       layout_compress_ratio=layout_compress_ratio)
+
+    def yoco_boundary(cu_q, cu_k, cu_compact, prefixes, contribution, reverse, rank, *, cp_size,
+                      layout_compress_ratio=1):
+        if layout_compress_ratio != 1:
+            return original_boundary(cu_q, cu_k, cu_compact, prefixes, contribution, reverse, rank,
+                                     cp_size=cp_size, layout_compress_ratio=layout_compress_ratio)
+        return boundary(cu_q, cu_k, cu_compact, prefixes, contribution, reverse, rank,
+                        cp_size=cp_size, layout_compress_ratio=layout_compress_ratio)
+
     bind(V4Attention, '_prepare_prefill_kv', prefill_kv)
     bind(metadata, 'prepare_prompt_v4', prompt)
     bind(ModelRunner, 'load_model', load)
     bind(DeepseekDecoderLayer, 'forward', forward)
-    bind(context_parallel, 'prepare_mirror', prepare)
-    bind(context_parallel, 'yoco_boundary', boundary)
+    bind(context_parallel, 'prepare_mirror', prepare_mirror)
+    bind(context_parallel, 'yoco_boundary', yoco_boundary)
     _INSTALLED = True
 
 

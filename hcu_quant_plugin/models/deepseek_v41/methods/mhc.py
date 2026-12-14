@@ -31,17 +31,17 @@ def install():
     prepare_runtime()
     original_mix = mhc_ops.mhc_pre_apply_mix
 
-    def pre(layer, residual, modules, previous_pre, cast_kwargs=None):
+    def pre(layer, residual, modules, layer_input, cast_kwargs=None):
         if (layer.hc_mult != 4 or layer.hc_post_mult_value != 2.0
                 or layer.hc_pre_eps != layer.hc_sinkhorn_eps
-                or layer.hc_shifted != (previous_pre is not None)
+                or layer.hc_shifted != (layer_input is not None)
                 or modules.layer_norm.use_fp8 or cast_kwargs):
             raise ValueError('Full SGLang mHC requires mult4/post2 and raw BF16 norm consumers')
         pre_mix, post_mix, comb = native_mhc.prepared_stats(
             residual, modules.fn, modules.scale, modules.base,
             layer.hc_sinkhorn_repeat, layer.hc_norm_eps, layer.hc_sinkhorn_eps)
-        selected = previous_pre.squeeze(0) if previous_pre is not None else pre_mix.unsqueeze(-1)
-        value = combine(residual, selected)
+        value = (layer_input.contiguous() if layer_input is not None
+                 else combine(residual, pre_mix.unsqueeze(-1)))
         norm = modules.layer_norm
         value = normalize(value, norm.weight, norm.variance_epsilon, norm.out_scale)
         lazy = hc.HCLazyPostData(residual.unsqueeze(0), post_mix.unsqueeze(0).unsqueeze(-1),

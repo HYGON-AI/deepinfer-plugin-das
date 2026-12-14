@@ -32,10 +32,10 @@ def _partials(X, T, Stats, Indices, V: tl.constexpr, S: tl.constexpr,
 
 @triton.jit
 def _finalize(Stats, Indices, Normalizer, Tokens, Verify, DraftLP, DraftIDs,
-              ReadRows, Accepted, SelectedLP, Probability,
+              ReadRows, Accepted, SelectedLP,
               V: tl.constexpr, S: tl.constexpr, B: tl.constexpr,
               HAS_DRAFT: tl.constexpr, HAS_ROWS: tl.constexpr,
-              VS: tl.constexpr, D0: tl.constexpr, D1: tl.constexpr,
+              TOK_S: tl.constexpr, VS: tl.constexpr, D0: tl.constexpr, D1: tl.constexpr,
               IDS: tl.constexpr, RS: tl.constexpr):
     row = tl.program_id(0)
     part = tl.arange(0, B)
@@ -45,7 +45,7 @@ def _finalize(Stats, Indices, Normalizer, Tokens, Verify, DraftLP, DraftIDs,
     nan_index = tl.min(tl.load(Indices + offsets * 2 + 1, part < S, other=2147483647), 0)
     token = tl.min(tl.where(raw_max == tl.max(raw_max, 0), raw_index, 2147483647), 0)
     token = tl.where(nan_index < 2147483647, nan_index, token)
-    tl.store(Tokens + row, token)
+    tl.store(Tokens + row * TOK_S, token)
     local_max = tl.load(Stats + offsets * 3 + 1, part < S, other=-float('inf'))
     local_sum = tl.load(Stats + offsets * 3 + 2, part < S, other=0.)
     maximum = tl.max(local_max, 0)
@@ -60,7 +60,6 @@ def _finalize(Stats, Indices, Normalizer, Tokens, Verify, DraftLP, DraftIDs,
         accepted = (~tl.load(Verify + row * VS)) | (valid & (previous == token))
         tl.store(Accepted + row, accepted)
         tl.store(SelectedLP + row, selected)
-        tl.store(Probability + row, accepted.to(tl.float32))
 
 
 @triton.jit
@@ -77,15 +76,15 @@ def _write_logprobs(X, T, Normalizer, Out, V: tl.constexpr,
     tl.store(Out + row * O0 + col * O1, value, col < V)
 
 
-def sample(logits, temperatures, logprobs_out, is_verify, draft_logprobs,
-           draft_ids, read_rows):
+def sample(logits, temperatures, logprobs_out, candidate_token_ids_out, is_verify,
+           draft_logprobs, draft_ids, read_rows):
     rows, width = logits.shape
     out = logprobs_out if logprobs_out is not None else torch.empty_like(logits, dtype=torch.float32)
-    tokens = torch.empty((rows,), dtype=torch.int32, device=logits.device)
+    tokens = (candidate_token_ids_out if candidate_token_ids_out is not None
+              else torch.empty((rows,), dtype=torch.int32, device=logits.device))
     has_draft = draft_logprobs is not None
     accepted = torch.empty((rows,), dtype=torch.bool, device=logits.device) if has_draft else None
     selected = torch.empty((rows,), dtype=torch.float32, device=logits.device) if has_draft else None
-    probability = torch.empty_like(selected) if has_draft else None
     if rows:
         splits = triton.cdiv(width, 4096)
         stats = torch.empty((rows, splits, 3), dtype=torch.float32, device=logits.device)
@@ -96,9 +95,10 @@ def sample(logits, temperatures, logprobs_out, is_verify, draft_logprobs,
                                  num_warps=4, enable_fp_fusion=False)
         _finalize[(rows,)](
             stats, indices, normalizer, tokens, is_verify, draft_logprobs,
-            draft_ids, read_rows, accepted, selected, probability,
+            draft_ids, read_rows, accepted, selected,
             width, splits, triton.next_power_of_2(splits), has_draft,
-            has_draft and read_rows is not None, is_verify.stride(0) if has_draft else 0,
+            has_draft and read_rows is not None, tokens.stride(0),
+            is_verify.stride(0) if has_draft else 0,
             draft_logprobs.stride(0) if has_draft else 0,
             draft_logprobs.stride(1) if has_draft else 0,
             draft_ids.stride(0) if has_draft else 0,
@@ -108,4 +108,4 @@ def sample(logits, temperatures, logprobs_out, is_verify, draft_logprobs,
             logits, temperatures, normalizer, out, width, *logits.stride(),
             temperatures.stride(0), *out.stride(), 4096, num_warps=4,
             enable_fp_fusion=False)
-    return out, tokens, accepted, selected, probability
+    return out, tokens, accepted, selected

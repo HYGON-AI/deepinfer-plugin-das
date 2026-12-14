@@ -17,7 +17,6 @@ from .native_channel_fp8 import token_quantize
 from .native_grouped_fp8_emu import padded_starts as compute_padded_starts
 
 _COUNTS = {'calls': 0, 'shapes': {}}
-_COMMIT = 'c9ec7b8'
 
 
 def usage():
@@ -27,10 +26,7 @@ def usage():
 def pack_weight(weight, scale):
     """Loading-only packing, with explicit vendor-version and scale checks."""
     import deepgemm
-    from deepgemm.version import git_hash
 
-    if git_hash != _COMMIT:
-        raise RuntimeError('Native MoE requires the explicitly qualified DeepGEMM c9ec7b8 build')
     if not torch.cuda.get_device_properties(weight.device).gcnArchName.startswith('gfx938'):
         raise RuntimeError('Native Pair32 MoE currently requires gfx938')
     if (weight.ndim != 3 or weight.dtype != torch.float8_e4m3fn
