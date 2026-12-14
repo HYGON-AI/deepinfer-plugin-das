@@ -25,6 +25,8 @@ deepinfer-plugin-das/
 ├── tools/                       独立 MegaMoE wheel 构建与依赖检查
 ├── ci/                          CPU lint 实现
 ├── .github/workflows/           GitHub CI 配方
+├── LICENSE                      本仓库 Apache-2.0 许可证
+├── THIRD_PARTY_NOTICES.md       第三方源码声明
 ├── licenses/                    继承源码许可
 └── artifacts/、outputs/         本地产物，Git 忽略
 ```

@@ -89,3 +89,7 @@ HCU_CONFIG=/path/to/custom.yaml ./deepinfer-deepseek-v4.1-flash-channel-fp8-cp8-
 | [examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/](examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/) | 三种启动脚本、共享的生成入口和 adapter YAML |
 | [hcu_quant_plugin/](hcu_quant_plugin/) | 插件注册、权重加载、DeepSeek 模型策略与算子实现 |
 | [docs/](docs/README.md) | 安装、配置、开发和验证手册 |
+
+## 许可证
+
+本仓库采用 [Apache-2.0](LICENSE) 许可证发布。继承或适配自第三方开源项目的源码声明与许可副本见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [licenses/](licenses/)。

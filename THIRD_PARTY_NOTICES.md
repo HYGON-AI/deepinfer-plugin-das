@@ -1,6 +1,6 @@
 # Third-party source notices
 
-This private repository includes or adapts source from the following projects.
+This repository is licensed under the [Apache License 2.0](LICENSE) and includes or adapts source from the following projects.
 Existing source notices and SPDX identifiers are retained. This document does
 not replace the license terms that apply to the corresponding source.
 
