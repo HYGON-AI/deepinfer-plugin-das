@@ -91,8 +91,12 @@ def install():
             return None
         value = ops.native_roundtrip(packed).reshape(x.shape)
         if out_args is not None:
-            if not isinstance(out_args, torch.Tensor) or out_args.shape != value.shape:
-                raise ValueError('SWA CP output must be a matching tensor')
+            if not isinstance(out_args, torch.Tensor):
+                raise ValueError('SWA prefill output must be a tensor')
+            if value.ndim == 2 and out_args.shape == (value.shape[0], 1, value.shape[1]):
+                out_args = out_args.squeeze(1)
+            if out_args.shape != value.shape:
+                raise ValueError('SWA prefill output must match the input with an optional singleton head')
             out_args.copy_(value)
             return out_args
         return value
@@ -121,7 +125,8 @@ def install():
     bind(compress.Compressor, 'forward_store_kv_cache', compressed)
     _INSTALLED = {'layout': 'v4', 'internal': 'native_SWA256_C1_256_C2_128_SOA_584', 'native_pages': native_policy,
                   'native_decode': 'direct native pages with integer index mapping',
-                  'compressed': 'C2 native SGLang pool/norm/RoPE/quant with DeepInfer ring and page addressing; C1 separate norm/RoPE/write',
+                  'compressed': 'DeepInfer pooling for C2 only, then C1/C2 BF16 norm, RoPE with FP4 '
+                                'roundtrip, LightOp quantization and native page write',
                   'swa_preprocessing': 'pinned SGLang native FP32-register norm/RoPE/quant writer; byte-preserving storage glue',
                   'status': 'candidate'}
     return _INSTALLED
