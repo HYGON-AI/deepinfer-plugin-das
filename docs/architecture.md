@@ -42,7 +42,7 @@ flowchart TD
 
 加载时只进行 checkpoint 字节复制、EP 切片、投影拼接、布局置换与 vendor 打包，不对模型权重反量化后再量化。推理期激活量化、Indexer FP4 缓存是不同契约。
 
-当前 native cache 使用逻辑 block256、SWA/C1 页256、C2 页128、Indexer 页64。V4.1 的最后 KV 来源层之后保留128 query tail；已验收配置启用 compact 与 round-robin CP。这些属于模型执行策略，不作为所有模型的通用默认。
+当前 native cache 使用逻辑 block256、SWA/C1 页256、C2 页128、Indexer 页64。V4.1 的 compact 模式在最后 KV 来源层之后保留 128 行 query。CP 按[布局压缩比](configuration.md)选择镜像分组或逐 token 轮转。这些属于模型执行策略，不作为所有模型的通用默认。
 
 ## 共用 adapter 的接入边界
 

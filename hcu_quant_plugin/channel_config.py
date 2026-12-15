@@ -92,6 +92,17 @@ def load_hf_model_config(path: str | Path) -> AttrDict:
         attn_module_list=_build_attn_module_list(text, shared),
     )
 
+    # HF source lists and explicit maps share one model-level topology interface.
+    if shared is None:
+        gpt.share_attn = AttrDict(text["share_attn"])
+    else:
+        shared_layers = sorted(
+            set(shared.layer_index_module_map)
+            | set(shared.layer_index_k_map)
+            | set(shared.layer_kv_map)
+        )
+        gpt.share_attn = AttrDict(layers=shared_layers, **shared)
+
     result = AttrDict(
         architecture=architecture,
         gpt=gpt,

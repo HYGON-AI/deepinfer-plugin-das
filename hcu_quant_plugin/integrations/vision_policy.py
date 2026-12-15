@@ -40,8 +40,7 @@ def install(*, fused_rope=False):
         self.layers[0] = replacement
 
     for name, implementation in [('_linear', kernels.linear), ('_norm', kernels.norm),
-                                  ('norm', kernels.final_norm), ('swiglu_forward', kernels.swiglu),
-                                  ('apply_rotary', rotary)]:
+                                  ('swiglu_forward', kernels.swiglu), ('apply_rotary', rotary)]:
         bind(vit, name, implementation)
     bind(vit.VisionTransformer, '__init__', initialize)
     bind(projector.MlpProjector, '__init__', initialize_projector)

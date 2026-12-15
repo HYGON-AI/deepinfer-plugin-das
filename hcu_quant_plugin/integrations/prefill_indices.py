@@ -16,11 +16,12 @@ def install():
     original = attn.V4Attention._prefill_attention
 
     def prefill(self, q_b, kv, kv_ca_index, kv_swa_full_index, total_k_swa_cached,
-                total_k_swa_cur, input_metadata):
+                total_k_swa_cur, input_metadata, cross_layer_runtime):
         if (not getattr(self, '_hcu_sglang_attention', False) or not self.use_swa
                 or kv_ca_index is None):
             return original(self, q_b, kv, kv_ca_index, kv_swa_full_index,
-                            total_k_swa_cached, total_k_swa_cur, input_metadata)
+                            total_k_swa_cached, total_k_swa_cur, input_metadata,
+                            cross_layer_runtime)
         indices, lengths = combine(kv_ca_index, kv_swa_full_index, input_metadata.positions,
                                    self.kv_compress_ratio,
                                    total_k_swa_cached + total_k_swa_cur, kv.shape[0])

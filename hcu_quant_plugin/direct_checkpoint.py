@@ -324,6 +324,7 @@ def install(*, logical_attention=False):
         self.use_fp8_einsum_output = self.einsum_out_clamp_value is None
         self.out_proj = ReplicatedLinear(self.n_wv_group * self.o_head_dim, cfg.hidden_size,
                                          weight=attn_module.out_proj.weight)
+        self.use_v41f_wv_o_proj = False
 
     hf_config.load_hf_model_config = hugging_face.load_hf_model_config = config
     bind(hugging_face, 'prepare_hf_coverage', coverage)

@@ -12,7 +12,7 @@ def usage():
     return dict(_COUNTS)
 
 
-def _supported(logits, temperatures, out, is_verify, draft_logprobs, draft_ids, read_rows):
+def _supported(logits, temperatures, out, tokens_out, is_verify, draft_logprobs, draft_ids, read_rows):
     if (logits.ndim != 2 or not logits.is_cuda
             or logits.dtype not in (torch.float32, torch.bfloat16)
             or not 0 < logits.shape[1] < 2147483647
@@ -23,6 +23,10 @@ def _supported(logits, temperatures, out, is_verify, draft_logprobs, draft_ids, 
     if out is not None and (out.shape != logits.shape or out.dtype != torch.float32
                             or out.device != logits.device or out.stride(1) != 1
                             or (out.shape[0] > 1 and out.stride(0) < out.shape[1])):
+        return False
+    if tokens_out is not None and (tokens_out.shape != (logits.shape[0],)
+                                   or tokens_out.dtype != torch.int32
+                                   or tokens_out.device != logits.device):
         return False
     if draft_logprobs is None:
         return True
@@ -38,13 +42,14 @@ def _supported(logits, temperatures, out, is_verify, draft_logprobs, draft_ids, 
                                 and read_rows.device == logits.device)
 
 
-def sample(logits, temperatures, logprobs_out, is_verify, draft_logprobs,
-           draft_ids, read_rows):
+def sample(logits, temperatures, logprobs_out, candidate_token_ids_out, is_verify,
+           draft_logprobs, draft_ids, read_rows):
     if draft_logprobs is not None and read_rows is None:
         rows = logits.shape[0]
         if draft_logprobs.shape[0] != rows or draft_ids is None or draft_ids.shape != (rows,):
             raise ValueError('Greedy verification without read_rows requires one draft row and token ID per logit row')
-    arguments = (logits, temperatures, logprobs_out, is_verify, draft_logprobs, draft_ids, read_rows)
+    arguments = (logits, temperatures, logprobs_out, candidate_token_ids_out,
+                 is_verify, draft_logprobs, draft_ids, read_rows)
     if _supported(*arguments):
         from .dspark_greedy_triton import sample as fused_sample
 

@@ -9,7 +9,7 @@ def prepare(model):
 
     names = []
     for name, layer in model.named_modules():
-        if isinstance(layer, DeepseekMoE) and layer.use_mega_gate:
+        if isinstance(layer, DeepseekMoE) and getattr(layer, 'use_mega_gate', True):
             weight = layer.gate.weight
             ops._WEIGHTS[(weight.device, weight.data_ptr())] = (
                 weight, ops.version(weight))

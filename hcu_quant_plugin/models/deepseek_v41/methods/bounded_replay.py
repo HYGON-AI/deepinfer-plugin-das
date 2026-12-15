@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from hcu_quant_plugin.integrations.bindings import bind
-"""SGLang target and DSpark tail: last KV source + 1, 128 rows, interleaved CP."""
+"""SGLang target and DSpark tail: last KV source + 1, 128 rows, layout-dependent CP."""
 
 _INSTALLED = False
 
@@ -54,7 +54,7 @@ def install():
             # State rings are allocated with the configured native layout.
             from deepinfer.worker.cache_engine import get_kvstore_swa_block_size
             if runner.model is not None:
-                runner.swa_block_size = get_kvstore_swa_block_size(runner.window_size)
+                runner.swa_block_size = get_kvstore_swa_block_size(runner.model.cfg)
 
     def forward(layer, hidden_states, kv_cache, input_metadata, residual,
                 embed_hook=None, cross_layer_runtime=None, dflash_input=None):
@@ -90,17 +90,39 @@ def install():
                 cross.loaded_prefill_kv_main_offset = offset
         return original_prefill_kv(layer, total, offset, device, cross)
 
+    original_prepare = context_parallel.prepare_mirror
+    original_boundary = context_parallel.yoco_boundary
+
+    def prepare_mirror(cu_q, cu_k, prefixes, reverse, index, ks, ke, rank, *, cp_size, ratios,
+                       layout_compress_ratio=1):
+        if layout_compress_ratio != 1:
+            return original_prepare(cu_q, cu_k, prefixes, reverse, index, ks, ke, rank,
+                                    cp_size=cp_size, ratios=ratios,
+                                    layout_compress_ratio=layout_compress_ratio)
+        return prepare(cu_q, cu_k, prefixes, reverse, index, ks, ke, rank,
+                       cp_size=cp_size, ratios=ratios,
+                       layout_compress_ratio=layout_compress_ratio)
+
+    def yoco_boundary(cu_q, cu_k, cu_compact, prefixes, contribution, reverse, rank, *, cp_size,
+                      layout_compress_ratio=1):
+        if layout_compress_ratio != 1:
+            return original_boundary(cu_q, cu_k, cu_compact, prefixes, contribution, reverse, rank,
+                                     cp_size=cp_size, layout_compress_ratio=layout_compress_ratio)
+        return boundary(cu_q, cu_k, cu_compact, prefixes, contribution, reverse, rank,
+                        cp_size=cp_size, layout_compress_ratio=layout_compress_ratio)
+
     bind(V4Attention, '_prepare_prefill_kv', prefill_kv)
     bind(metadata, 'prepare_prompt_v4', prompt)
     bind(ModelRunner, 'load_model', load)
     bind(DeepseekDecoderLayer, 'forward', forward)
-    bind(context_parallel, 'prepare_mirror', prepare)
-    bind(context_parallel, 'yoco_boundary', boundary)
+    bind(context_parallel, 'prepare_mirror', prepare_mirror)
+    bind(context_parallel, 'yoco_boundary', yoco_boundary)
     _INSTALLED = True
 
 
 def prepare(model):
     from deepinfer import envs
+    from deepinfer.model_executor.parallel_utils.parallel_state import PG
 
     trunk = model.model
     sources = [i for i, layer in enumerate(trunk.layers)
@@ -112,10 +134,18 @@ def prepare(model):
     target_ids = tuple(draft.target_layer_ids) if draft is not None else ()
     if target_ids and any(i < boundary for i in target_ids):
         raise ValueError('DSpark feature capture must follow the native replay boundary')
-    if envs.DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE == 'compact':
+    mode = envs.DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE
+    if mode == 'compact':
         trunk.yoco_boundary_layer_idx = boundary
         trunk.dflash_targets_in_consumer = bool(target_ids)
-    return {'kv_sources': sources, 'late_layer_start': boundary, 'keep_tokens': 128,
-            'cp': 'round-robin', 'dspark_feature_layers': list(target_ids),
+    cp_enabled = PG.context_parallel_group().size() > 1
+    metadata = model.model_metadata
+    ratio = max([1, *metadata.dense_compress_ratios, *metadata.sparse_compress_ratios])
+    full_layout = 'round-robin' if ratio == 1 else 'adapter mirror groups'
+    return {'kv_sources': sources, 'late_layer_start': boundary, 'keep_tokens': 128 if mode == 'compact' else None,
+            'cp': full_layout if cp_enabled else 'disabled',
+            'cp_layout_compress_ratio': ratio if cp_enabled else None,
+            'compact_cp': 'round-robin' if cp_enabled and mode == 'compact' else None,
+            'dspark_feature_layers': list(target_ids),
             'scope': 'shared target/draft tail; full physical rollback ring retained',
-            'mode': envs.DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE}
+            'mode': mode}

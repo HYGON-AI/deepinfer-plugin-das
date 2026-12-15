@@ -111,9 +111,11 @@ export DEEPINFER_DFLASH_ENFORCE_EAGER=0
 
 变长 DSpark 与 EPLB 已完成真实生成，覆盖混合长度验证、专家重排以及主模型和草稿模型的 Graph。完整 token 序列仍可能有差异，复测范围见[功能验收记录](history/2026-10-28-upstream-features.md)。
 
-### C2 原生融合
+### C1/C2 缓存写入与 CP 布局
 
-V4 KV plugin 的 ratio-2 压缩入口使用固定 SGLang C2 数值计算，融合配对、norm、RoPE、量化和缓存写入。DeepInfer 状态环及 CP metadata 由集成层适配。要求 FP32 `[T,1024]` 投影、BF16 norm weight、原生 V4 C2 page size 128、INT32 metadata，以及容纳最大验证窗口加前一 token 的状态环。CP reverse 索引覆盖有效 token，允许短于带 padding 的 gather 投影。C2 已通过真实生成和 Graph 验证。[适配记录](history/2026-10-28-upstream-features.md)
+V4 KV 插件沿用 DeepInfer 的 C2 配对池化和状态环更新，C1 跳过池化。两条路径都将归一化输入转成 BF16，执行 RMSNorm、RoPE 和 FP4 往返转换，再由 LightOp 量化打包并写入原生页。C1 每页 256 个 token，C2 每页 128 个 token。[旧版融合路径的验收记录](history/2026-10-28-upstream-features.md)仅适用于当时的实现。
+
+启用 CP 时，完整 prefill 的布局按最大压缩比选择。含 C2 时按两行一组走 adapter 的镜像分配，布局压缩比为 1 时按 token 轮转。YOCO compact 在边界按完整布局重分配，裁剪后按压缩比 1 轮转。加载报告的 `cp` 和 `compact_cp` 分别说明完整和裁剪后的布局，未启用 CP 时 `cp` 为 `disabled`。
 
 `compressor_bf16_rounding` 同时保证 C2 的1024列投影独立于额外32列 index weights 计算，以对齐 SGLang 的实际 GEMM 形状；保持 DeepInfer 的 score/latent/index 顺序及 FP32 接口。该开关已有 `sglang_aligned` 默认，不新增环境变量。
 

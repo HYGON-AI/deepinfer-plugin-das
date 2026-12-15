@@ -51,7 +51,9 @@ def install():
         cache, (layer, offset, length) = original_process(
             manager, layer_id, attn_module, block_size, cache_list)
         ratio = attn_module.cfg.get('kv_compress_ratio', 0)
-        if ratio > 0 and ce._get_kv_mapped_layer_id(attn_module, layer_id) == layer_id:
+        mapped_id = (manager._shared_topology.layer_kv_map[layer_id]
+                     if manager._shared_topology is not None else layer_id)
+        if ratio > 0 and mapped_id == layer_id:
             if block_size != 256 or ratio not in (1, 2):
                 raise ValueError("Native target cache expects block256 and ratios1/2")
             tokens = block_size // ratio

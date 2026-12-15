@@ -112,7 +112,10 @@ def _contribution(Q, C, P, Out, N: tl.constexpr, NS: tl.constexpr,
     tl.store(Out + x, tl.where(x < tl.load(row + NS), full, -1), x < N)
 
 
-def prepare(cu_q, cu_k, prefixes, reverse, index, ks, ke, rank, *, cp_size, ratios):
+def prepare(cu_q, cu_k, prefixes, reverse, index, ks, ke, rank, *, cp_size, ratios,
+            layout_compress_ratio=1):
+    if layout_compress_ratio != 1:
+        raise ValueError('Round-robin CP metadata only supports layout_compress_ratio=1')
     ns = cu_q.numel() - 1
     if ns <= 0 or not all(x.is_contiguous() for x in (cu_q, cu_k, prefixes, reverse, index, ks, ke)):
         raise ValueError('CP metadata requires nonempty sequences and contiguous owned buffers')
@@ -124,7 +127,10 @@ def prepare(cu_q, cu_k, prefixes, reverse, index, ks, ke, rank, *, cp_size, rati
         _indices[(triton.cdiv(index.numel(), 256),)](cu_q, cu_k, prefixes, index, ks, ke, index.numel(), ns, cp_size, rank, ratios, ks.stride(0), ke.stride(0), 256, ns.bit_length())
 
 
-def boundary(cu_q, cu_compact, prefixes, contribution, reverse, rank, *, cp_size):
+def boundary(cu_q, cu_k, cu_compact, prefixes, contribution, reverse, rank, *, cp_size,
+             layout_compress_ratio=1):
+    if layout_compress_ratio != 1:
+        raise ValueError('Round-robin CP boundary only supports layout_compress_ratio=1')
     ns = cu_q.numel() - 1
     if ns <= 0 or not all(x.is_contiguous() for x in (cu_q, cu_compact, prefixes, contribution, reverse)):
         raise ValueError('CP boundary requires nonempty sequences and contiguous owned buffers')
