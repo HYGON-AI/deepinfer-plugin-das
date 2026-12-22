@@ -1,0 +1,24 @@
+version: 1
+hosts:
+  deepinfer:
+    artifacts: /opt/deepinfer-hcu/artifacts
+    physical_device_count: 8
+    tilelang_backend: triton
+    grouped_gemm_backend: triton
+    allow_cuda_graph: false
+ops:
+  flash_attn.cute.interface._flash_attn_fwd: torch
+  tilelang_ops.batch_downsample_tl: triton
+
+x-launch-env:
+  HCU_LIGHTOP_OPS: "0"
+  HCU_NATIVE_FLASHMLA: "1"
+  DEEPINFER_USE_NEXTN_DECODE: "0"
+  DEEPINFER_EXPERT_REARRANGEMENT_STEP_INTERVAL: "0"
+  DEEPINFER_OVERRIDE_NUM_EXTRA_EXPERTS: "0"
+  DEEPINFER_YOCO_PREFILL_TRUNCATION_MODE: compact
+  DEEPINFER_YOCO_PREFILL_KEEP_TOKENS: "128"
+  DEEPINFER_PREFILL_STORE_EXTRA_STATE: "1"
+  DEEPINFER_ENFORCE_EAGER: "1"
+  DEEPINFER_ENGRAM_FORCE_GPU_STORAGE: "0"
+  AITER_CODE_OBJECT_VERSION: "5"

@@ -4,7 +4,7 @@
 
 ## 运行环境
 
-使用配套的 DeepInfer 运行镜像和 DeepSeek-V4.1-Flash-Channel-FP8 checkpoint。镜像提供 adapter 和运行时依赖。双机部署需安装支持 DeepInfer 外部 worker 的 adapter。上游源码基线见[来源与许可](sources.md)。
+使用配套的 DeepInfer 运行镜像。Channel-FP8 使用 DeepSeek-V4.1-Flash-Channel-FP8 checkpoint；Channel-INT4 使用 DeepSeek-V4.1-Flash-1214-Channel-INT4-w4a8。镜像提供 adapter 和运行时依赖。双机部署需安装支持 DeepInfer 外部 worker 的 adapter。上游源码基线见[来源与许可](sources.md)。
 
 当前功能实测使用 DeepInfer `a679bb8` 和 adapter `c12108f`，沿用配套的 HCU DeepEP 与为 `774ce244` 构建的原生扩展。`release/sglang_v0.5.22` 的合入提交 `c172805` 与实测 adapter 的源码一致。[DeepInfer 框架仓](https://github.com/HYGON-AI/deepinfer-das) · [adapter 适配](https://github.com/HYGON-AI/adapter-das/pull/171)
 

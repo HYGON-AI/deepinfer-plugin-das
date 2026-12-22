@@ -17,6 +17,10 @@ deepinfer-plugin-das/
 │   ├── layers/channel_fp8.py    Linear/MoE/Wv 权重与执行方法
 │   ├── direct_checkpoint.py    直接加载入口与加载报告
 │   ├── channel_config.py       channel-FP8 checkpoint 格式解析
+│   ├── channel_int4_config.py  Channel-INT4 checkpoint 格式解析
+│   ├── int4_checkpoint.py      Channel-INT4 coverage 与检查
+│   ├── direct_int4_checkpoint.py Channel-INT4 直接加载
+│   ├── int4_bootstrap.py       Channel-INT4 worker 导入接入
 │   ├── integrations/           框架 metadata、安装接线与统一覆盖登记
 │   └── kernels/                 张量实现、vendor 封装及原生资源
 ├── probe_channel_runtime.py     现有手动探针

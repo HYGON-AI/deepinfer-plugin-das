@@ -14,7 +14,7 @@
 
 ## 停用与回退
 
-`HCU_QUANT_CONTEXT` 为空会使 worker hook 不注册；对已经安装的进程无效。当前 channel-FP8 模型依赖插件直接加载，关闭插件并不保证同一模型能由 adapter 单独加载。
+`HCU_QUANT_CONTEXT` 为空会使 Channel-FP8 worker hook 不注册；`HCU_INT4_CONTEXT` 不为 `1` 时 Channel-INT4 hook 不注册。对已经安装的进程无效。当前 channel-FP8 和 Channel-INT4 模型都依赖插件直接加载，关闭插件并不保证同一模型能由 adapter 单独加载。两条量化路径不能装进同一个进程。
 
 回退优先恢复一整套已验证的 upstream、adapter、plugin、vendor、配置和模型格式，再启动新进程。不要在原进程中还原单个函数或热切 Graph provider。旧函数应是安装时保存的有效 adapter 基线，不重新导入未经适配的官方函数。
 

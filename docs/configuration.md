@@ -39,7 +39,8 @@ policy = ChannelFP8Config.sglang_aligned(enable_dspark=False).to_dict()
 
 | 参数 | 所有者与作用 |
 |---|---|
-| HCU_QUANT_CONTEXT | plugin；JSON 策略，供 worker import hook 读取 |
+| HCU_QUANT_CONTEXT | plugin；JSON 策略，供 Channel-FP8 worker import hook 读取 |
+| HCU_INT4_CONTEXT | plugin；设为 `1` 时启用 Channel-INT4 worker hook，不能与 `HCU_QUANT_CONTEXT` 同时设置 |
 | HCU_QUANT_REPORT | plugin；必须设置，建议含 `{pid}`，父目录预先创建 |
 | HCU_CONFIG / HCU_WORKER_CONTEXT / HCU_ADAPTER_DUMP | adapter；安装选项、子进程上下文、基线绑定报告 |
 | HCU_LIGHTOP_OPS / HCU_NATIVE_FLASHMLA | adapter；v47 组合使用1，必须在安装前配置；adapter 当前默认0 |
