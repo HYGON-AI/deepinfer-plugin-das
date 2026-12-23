@@ -13,6 +13,10 @@
 | `models/deepseek_v41/model.py` | 加载后模型准备、权重策略与报告 |
 | `layers/channel_fp8.py` | Linear/MoE/Wv 层的权重与执行方法 |
 | `channel_config.py`、`direct_checkpoint.py` | channel-FP8 HF 配置与直接权重加载 |
+| `channel_int4_config.py`、`int4_checkpoint.py`、`direct_int4_checkpoint.py` | Channel-INT4 HF 配置、coverage 与直接权重加载 |
+| `int4_bootstrap.py`、`integrations/channel_int4.py` | Channel-INT4 worker hook 与安装 |
+| `layers/channel_int4.py`、`kernels/channel_int4_emu.py` | INT8 Linear、packed INT4 专家与参考数值实现 |
+| `models/deepseek_v41/methods/channel_int4.py` | INT4 注意力、MoE 与主机 Engram 策略 |
 | `models/deepseek_v41/methods/attention.py`、`models/deepseek_v41/methods/kv_cache.py`、`models/deepseek_v41/methods/native_cache.py` | 模型边界、KV 布局与容量接线 |
 | `models/deepseek_v41/methods/bounded_replay.py` | 最后 KV 来源层后的 query 截断、CP 分布接线 |
 | `models/deepseek_v41/methods/mhc.py`、`models/deepseek_v41/methods/shared_experts.py`、`models/deepseek_v41/methods/normal_prefill.py` | 模型层策略与 vendor 接口装配 |

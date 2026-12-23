@@ -1,6 +1,6 @@
 # DeepInfer Plugin DAS
 
-**这是 DeepInfer 的 HCU 外置模型插件。** 安装本插件并使用配套 adapter，即可在原版 DeepInfer 上运行 DeepSeek-V4.1-Flash-Channel-FP8，**无需修改 DeepInfer 源码**。
+**这是 DeepInfer 的 HCU 外置模型插件。** 安装本插件并使用配套 adapter，即可在原版 DeepInfer 上运行 DeepSeek-V4.1-Flash-Channel-FP8，以及 DeepSeek-V4.1-Flash Channel-INT4-w4a8，**无需修改 DeepInfer 源码**。
 
 共享 adapter 负责运行环境接入，本插件负责模型权重加载和模型执行策略。
 
@@ -82,11 +82,25 @@ HCU_CONFIG=/path/to/custom.yaml ./deepinfer-deepseek-v4.1-flash-channel-fp8-cp8-
 
 每个 worker 将插件加载报告写入当前工作目录下的 `outputs/deepseek-v41-flash/`。单机文件名包含 PID，双机还包含全局 rank。`config` 记录模型策略，`bound` 记录已绑定的模型层。比较两次启动时，可用 `--report-dir` 分别指定报告目录。排查模型加载或算子绑定问题见[排障指南](docs/troubleshooting.md)。
 
+## Channel-INT4-w4a8
+
+BW100 没有 FP8 计算单元时，使用 compressed-tensors 的 Channel-INT4-w4a8 checkpoint。该路径与 Channel-FP8 互斥，当前只提供 eager、NEXTN 0 的加载和短文本生成。
+
+```bash
+cd examples/deepinfer/deepseek-v4.1-flash-channel-int4/cp8-ep8
+MODEL=/models/DeepSeek-V4.1-Flash-1214-Channel-INT4-w4a8
+
+./deepinfer-deepseek-v4.1-flash-channel-int4-cp8-ep8-base.sh --model-path "$MODEL" --prompt "1+1=" --max-new-tokens 8
+```
+
+Engram 表放主机，`max_model_len` 默认 32768。gfx936 示例配置关闭 LightOp paged FP4 metadata。接入范围和未完成项见[历史记录](docs/history/2026-12-22-channel-int4.md)。
+
 ## 仓库导航
 
 | 目录 | 内容 |
 |---|---|
-| [examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/](examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/) | 三种启动脚本、共享的生成入口和 adapter YAML |
+| [examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/](examples/deepinfer/deepseek-v4.1-flash-channel-fp8/cp8-ep8/) | Channel-FP8 三种启动脚本、共享的生成入口和 adapter YAML |
+| [examples/deepinfer/deepseek-v4.1-flash-channel-int4/cp8-ep8/](examples/deepinfer/deepseek-v4.1-flash-channel-int4/cp8-ep8/) | Channel-INT4 eager 启动脚本、生成入口和 adapter YAML |
 | [hcu_quant_plugin/](hcu_quant_plugin/) | 插件注册、权重加载、DeepSeek 模型策略与算子实现 |
 | [docs/](docs/README.md) | 安装、配置、开发和验证手册 |
 

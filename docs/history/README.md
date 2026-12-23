@@ -31,3 +31,5 @@
 - [CP EPLB 与视觉性能跟进](2026-11-02-cp-vision-performance.md)
 
 - [模型执行策略迁移](2026-11-02-model-methods-layout.md)
+
+- [2026-12-22 Channel-INT4 插件接入](2026-12-22-channel-int4.md)
