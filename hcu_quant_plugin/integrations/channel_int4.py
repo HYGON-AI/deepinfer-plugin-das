@@ -84,6 +84,8 @@ def install():
 
     if os.environ.get('HCU_QUANT_CONTEXT'):
         raise RuntimeError('Channel-INT4 and Channel-FP8 plugins cannot be installed in the same process')
+    if not hasattr(model_loader, 'get_model') or not hasattr(model_loader, 'load_hf_checkpoint'):
+        raise RuntimeError('Unsupported DeepInfer loading interface')
 
     original_build = model_loader.build_model_on_meta
     original_linear_init = ReplicatedLinear.__init__
@@ -162,6 +164,4 @@ def install():
     install_engram()
     _install_kv_layout_compat()
     _install_flash_mla_compat()
-    if not hasattr(model_loader, 'get_model') or not hasattr(model_loader, 'load_hf_checkpoint'):
-        raise RuntimeError('Unsupported DeepInfer loading interface')
     _INSTALLED = True
